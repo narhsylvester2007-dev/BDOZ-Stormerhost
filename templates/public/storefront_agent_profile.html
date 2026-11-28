@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f1117">
+    <title>{{ agent.display_name }} | {{ storefront.name }}</title>
+    {% if storefront.logo_data %}<link rel="icon" type="{{ storefront.logo_mime }}" href="/storefront-assets/logo">{% endif %}
+    <style>
+        :root { color-scheme: dark; --shop-primary: {{ storefront.primary_color or '#0ea5e9' }}; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #0f1117;
+            color: #f1f5f9;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+        header { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid #252d3d; background: #0a0d14ed; backdrop-filter: blur(14px); }
+        .header-inner, main, footer { width: min(720px, calc(100% - 32px)); margin: 0 auto; }
+        .header-inner { display: flex; align-items: center; gap: 14px; padding: 18px 0; }
+        .brand-mark { display: grid; width: 44px; height: 44px; place-items: center; overflow: hidden; border-radius: 14px; background: var(--shop-primary); color: white; font-size: 19px; font-weight: 900; }
+        .brand-copy { min-width: 0; }
+        .shop-name { margin: 0 0 4px; color: #94a3b8; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+        .agent-name { margin: 0; overflow: hidden; color: white; font-size: 17px; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
+        main { padding: 42px 0 30px; }
+        .intro { position: relative; overflow: hidden; margin-bottom: 30px; padding: clamp(22px, 5vw, 34px); border: 1px solid color-mix(in srgb, var(--shop-primary) 30%, #252d3d); border-radius: 22px; background: radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--shop-primary) 18%, transparent), transparent 48%), linear-gradient(135deg, #181c27, #121620); }
+        .intro::after { position: absolute; right: 24px; bottom: -82px; width: 170px; height: 170px; border: 1px solid color-mix(in srgb, var(--shop-primary) 20%, transparent); border-radius: 50%; box-shadow: 0 0 0 22px color-mix(in srgb, var(--shop-primary) 4%, transparent), 0 0 0 44px color-mix(in srgb, var(--shop-primary) 3%, transparent); content: ""; pointer-events: none; }
+        .eyebrow, .field-label { color: #94a3b8; font-size: 11px; font-weight: 850; letter-spacing: .16em; text-transform: uppercase; }
+        .intro .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid color-mix(in srgb, var(--shop-primary) 35%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--shop-primary) 10%, transparent); color: var(--shop-primary); letter-spacing: .12em; }
+        .intro .eyebrow::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ""; }
+        h1 { position: relative; z-index: 1; max-width: 600px; margin: 16px 0 10px; font-size: clamp(34px, 7vw, 48px); letter-spacing: -.055em; line-height: 1.02; }
+        .subtitle { position: relative; z-index: 1; max-width: 540px; margin: 0; color: #a9b5c7; font-size: 14px; line-height: 1.7; }
+        .intro-points { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+        .intro-points span { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid #30394a; border-radius: 999px; background: #0f111780; color: #cbd5e1; font-size: 11px; font-weight: 750; }
+        .intro-points span::before { color: var(--shop-primary); content: "✓"; font-weight: 900; }
+        .panel { margin-top: 20px; padding: clamp(20px, 5vw, 30px); border: 1px solid #252d3d; border-radius: 22px; background: #181c27; box-shadow: 0 20px 60px #0003; }
+        .section-title { margin: 0 0 20px; font-size: 17px; font-weight: 850; }
+        .catalog-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(155px, .55fr); gap: 10px; margin-bottom: 14px; }
+        .catalog-search, .catalog-sort { width: 100%; min-height: 46px; padding: 0 13px; border: 1px solid #30394a; border-radius: 12px; background: #11151e; color: #f1f5f9; font: inherit; font-size: 12px; }
+        .catalog-search::placeholder { color: #64748b; }
+        .catalog-status { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 12px; color: #94a3b8; font-size: 11px; }
+        .network-catalog { display: grid; gap: 11px; }
+        .network-card { overflow: hidden; border: 1px solid #30394a; border-radius: 16px; background: #11151e; }
+        .network-card[hidden], .bundle-choice[hidden] { display: none; }
+        .network-card summary { display: flex; min-height: 64px; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; cursor: pointer; list-style: none; }
+        .network-card summary::-webkit-details-marker { display: none; }
+        .network-heading { display: flex; min-width: 0; align-items: center; gap: 11px; }
+        .network-icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 11px; background: color-mix(in srgb, var(--shop-primary) 18%, #11151e); color: var(--shop-primary); font-size: 11px; font-weight: 950; }
+        .network-name { display: block; color: #f1f5f9; font-size: 13px; font-weight: 900; }
+        .network-count { display: block; margin-top: 3px; color: #94a3b8; font-size: 10px; }
+        .network-expand { color: var(--shop-primary); font-size: 11px; font-weight: 850; white-space: nowrap; }
+        .network-expand::after { display: inline-block; margin-left: 7px; content: '＋'; }
+        .network-card[open] .network-expand::after { content: '−'; }
+        .bundle-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; margin-top: 14px; }
+        .network-card .bundle-grid { margin: 0; padding: 0 12px 12px; }
+        .bundle-choice { position: relative; display: block; min-width: 0; }
+        .bundle-choice input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+        .bundle-choice input:focus-visible + .bundle-card, input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible, .network-card summary:focus-visible { outline: 3px solid color-mix(in srgb, var(--shop-primary) 65%, white); outline-offset: 3px; }
+        .bundle-card { display: flex; min-height: 105px; flex-direction: column; justify-content: space-between; padding: 16px; border: 1px solid #30394a; border-radius: 16px; background: #11151e; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+        .bundle-card:hover { transform: translateY(-2px); border-color: var(--shop-primary); }
+        .bundle-choice input:checked + .bundle-card { border: 2px solid var(--shop-primary); background: color-mix(in srgb, var(--shop-primary) 12%, #11151e); }
+        .bundle-choice input:disabled + .bundle-card { cursor: not-allowed; opacity: .76; }
+        .bundle-choice input:disabled + .bundle-card:hover { transform: none; border-color: #71333b; }
+        .out-of-stock-tag { align-self: flex-start; margin-top: 7px; padding: 4px 8px; border-radius: 999px; background: #7f1d1d; color: #fff; font-size: 9px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+        .bundle-volume { margin-top: 8px; font-size: 23px; font-weight: 950; letter-spacing: -.04em; }
+        .bundle-price { margin-top: 5px; color: var(--shop-primary); font-size: 17px; font-weight: 900; }
+        .bundle-total { margin-top: 5px; color: #94a3b8; font-size: 10px; }
+        .no-results { margin: 0; padding: 18px; border: 1px dashed #364153; border-radius: 13px; color: #94a3b8; font-size: 12px; text-align: center; }
+        .empty { grid-column: 1 / -1; margin: 0; padding: 26px 12px; color: #94a3b8; text-align: center; }
+        .form-grid { display: grid; gap: 16px; margin-top: 24px; }
+        .field { display: block; }
+        .field input { display: block; width: 100%; min-height: 50px; margin-top: 8px; padding: 0 15px; border: 1px solid #30394a; border-radius: 13px; background: #0f1117; color: #f1f5f9; font: inherit; }
+        .field input::placeholder { color: #64748b; }
+        .summary { display: flex; justify-content: space-between; gap: 16px; margin-top: 20px; padding: 16px; border: 1px solid #30394a; border-radius: 14px; background: #11151e; }
+        .summary-label { color: #94a3b8; font-size: 12px; font-weight: 700; }
+        .summary-value { color: white; font-weight: 850; text-align: right; }
+        .summary-total { color: var(--shop-primary); font-size: 18px; }
+        .charge-note { margin: 12px 0 0; color: #94a3b8; font-size: 12px; line-height: 1.6; }
+        .payment-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+        button { min-height: 50px; padding: 12px; border: 0; border-radius: 13px; background: var(--shop-primary); color: white; cursor: pointer; font: inherit; font-size: 13px; font-weight: 850; }
+        button.secondary { border: 1px solid #364153; background: #222938; }
+        button:disabled { cursor: wait; opacity: .6; }
+        #checkoutMessage { min-height: 20px; margin: 12px 0 0; color: #fda4af; font-size: 13px; line-height: 1.5; }
+        .track-link { display: inline-flex; margin-top: 22px; color: #94a3b8; font-size: 13px; font-weight: 750; text-decoration: none; }
+        .track-link:hover { color: var(--shop-primary); }
+        @keyframes profile-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        main { animation: profile-enter .55s ease both; }
+        body[data-agent-design="aurora"] .panel { box-shadow: 0 22px 65px color-mix(in srgb, var(--shop-primary) 12%, transparent); }
+        body[data-shop-style="light"] .intro { border-color: color-mix(in srgb, var(--shop-primary) 24%, #e2e8f0); background: radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--shop-primary) 12%, transparent), transparent 48%), linear-gradient(135deg, #fff, #f8fafc); }
+        body[data-shop-style="light"] .intro .subtitle { color: #475569; }
+        body[data-shop-style="light"] .intro-points span { border-color: #e2e8f0; background: #ffffffa6; color: #475569; }
+        body[data-agent-design="minimal"] .panel { border-radius: 14px; box-shadow: none; }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+        footer { padding: 0 0 28px; color: #64748b; font-size: 12px; text-align: center; }
+        @media (max-width: 480px) {
+            main { padding-top: 30px; }
+            .payment-actions { grid-template-columns: 1fr; }
+            .catalog-tools { grid-template-columns: 1fr; }
+            .bundle-grid { gap: 9px; }
+            .bundle-card { min-height: 98px; padding: 13px; }
+        }
+        {% include 'public/storefront_theme_overrides.html' %}
+    </style>
+    {% include 'public/rounded_rectangles.html' %}
+</head>
+<body data-shop-style="{{ storefront.theme_style or 'dark' }}" data-agent-design="{{ agent.landing_design or 'classic' }}">
+<header>
+    <div class="header-inner">
+        <div class="brand-mark" aria-hidden="true">{% if storefront.logo_data %}<img class="brand-image" src="/storefront-assets/logo" alt="">{% else %}{{ storefront.name[:1]|upper }}{% endif %}</div>
+        <div class="brand-copy">
+            <p class="shop-name">{{ storefront.name }}</p>
+            <p class="agent-name">{{ agent.display_name }}</p>
+        </div>
+    </div>
+</header>
+<main>
+    <section class="intro">
+        <span class="eyebrow">Data bundles · direct checkout</span>
+        <h1>Choose a plan.<br>Stay connected.</h1>
+        <p class="subtitle">Pick your network and bundle size. Add the number that should receive the data, then complete checkout.</p>
+        <div class="intro-points" aria-label="Checkout benefits">
+            <span>Secure payment</span>
+            <span>No account needed</span>
+            <span>Delivered to your number</span>
+        </div>
+    </section>
+
+    <section class="panel" aria-labelledby="plans-heading">
+        <h2 class="section-title" id="plans-heading">Available plans</h2>
+        {% if bundle_prices %}
+        <div class="catalog-tools" role="search">
+            <input class="catalog-search" id="bundleSearch" type="search" placeholder="Search bundle sizes or networks" aria-label="Search bundle sizes or networks">
+            <select class="catalog-sort" id="bundleSort" aria-label="Sort bundles">
+                <option value="volume-asc">Sort: smallest first</option>
+                <option value="volume-desc">Sort: largest first</option>
+                <option value="price-asc">Sort: lowest price</option>
+                <option value="price-desc">Sort: highest price</option>
+            </select>
+        </div>
+        <p class="catalog-status"><span>Choose a network to see its plans</span><span id="bundleCount">{{ bundle_prices|length }} plans</span></p>
+        <div class="network-catalog" id="networkCatalog">
+            {% for network, network_bundles in bundle_prices|groupby('network') %}
+            <details class="network-card" data-network="{{ network }}">
+                <summary>
+                    <span class="network-heading"><span class="network-icon" aria-hidden="true">{{ network[:1]|upper }}</span><span><span class="network-name">{{ network }}</span><span class="network-count">{{ network_bundles|length }} data plans</span></span></span>
+                    <span class="network-expand">View plans</span>
+                </summary>
+                <div class="bundle-grid">
+                    {% for bundle in network_bundles %}
+                    <label class="bundle-choice {% if not bundle.available %}bundle-out-of-stock{% endif %}" data-network="{{ bundle.network }}" data-volume="{{ bundle.volume }}" data-price="{{ bundle.price }}">
+                        <input type="radio" name="bundle_choice" value="{{ bundle.id }}" {% if not bundle.available %}disabled{% endif %}>
+                        <span class="bundle-card">
+                            <span class="bundle-volume">{{ bundle.volume }}</span>
+                            <span class="bundle-price">GH₵{{ '%.2f'|format(bundle.price) }}</span>
+                            <span class="bundle-total">Pay GH₵{{ '%.2f'|format(bundle.charge_amount) }} including fee</span>
+                            {% if not bundle.available %}<span class="out-of-stock-tag">{% if bundle.pricing_needs_review %}Price update needed{% else %}Out of stock{% endif %}</span>{% endif %}
+                        </span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </details>
+            {% endfor %}
+        </div>
+        <p class="no-results" id="bundleNoResults" hidden>No plans match your search. Try another network or bundle size.</p>
+        <div class="summary" aria-live="polite">
+            <div>
+                <div class="summary-label">Selected bundle</div>
+                <div class="summary-value" id="summaryBundle">—</div>
+            </div>
+            <div>
+                <div class="summary-label">Total payment</div>
+                <div class="summary-value summary-total" id="summaryTotal">GH₵0.00</div>
+            </div>
+        </div>
+        <p class="charge-note">The total includes the payment processing fee.</p>
+
+        <div class="form-grid">
+            <label class="field">
+                <span class="field-label">Recipient phone number</span>
+                <input id="recipient" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="0241234567">
+            </label>
+            <label class="field">
+                <span class="field-label">Email for receipt <span style="font-weight:500;letter-spacing:0;text-transform:none">(optional)</span></span>
+                <input id="customerEmail" type="email" autocomplete="email" placeholder="you@example.com">
+            </label>
+            <label class="field">
+                <span class="field-label">MoMo number to pay from <span style="font-weight:500;letter-spacing:0;text-transform:none">(optional)</span></span>
+                <input id="payer" type="tel" inputmode="numeric" autocomplete="tel" placeholder="Defaults to recipient number">
+            </label>
+        </div>
+        <p class="charge-note">Email is optional. If you leave it blank, keep your order reference after checkout to track delivery.</p>
+        <div class="payment-actions">
+            <button type="button" class="secondary" id="momoButton" onclick="startCheckout('momo')">Pay with Mobile Money</button>
+            <button type="button" id="cardButton" onclick="startCheckout('card')">Pay with Card</button>
+        </div>
+        <p id="checkoutMessage" role="status" aria-live="polite"></p>
+        {% else %}
+        <p class="empty">No bundles are available right now.</p>
+        {% endif %}
+    </section>
+    <a class="track-link" href="/">← Back to storefront</a>
+</main>
+<footer>{{ storefront.name }} · Secure checkout</footer>
+
+{% if bundle_prices %}
+<script>
+const storefrontBundles = {{ bundle_prices | tojson }};
+const storefrontFormToken = {{ form_token | tojson }};
+const storefrontAgentPath = {{ agent.path_slug | tojson }};
+const networkCards = Array.from(document.querySelectorAll('.network-card'));
+const bundleSearch = document.getElementById('bundleSearch');
+const bundleSort = document.getElementById('bundleSort');
+
+function updateSummary() {
+    const selected = document.querySelector('input[name="bundle_choice"]:checked');
+    const bundle = selected ? storefrontBundles.find(item => String(item.id) === selected.value) : null;
+    if (!bundle) {
+        document.getElementById('summaryBundle').textContent = 'Choose a plan';
+        document.getElementById('summaryTotal').textContent = 'GH₵0.00';
+        return;
+    }
+    document.getElementById('summaryBundle').textContent = bundle.network + ' · ' + bundle.volume;
+    document.getElementById('summaryTotal').textContent = 'GH₵' + Number(bundle.charge_amount).toFixed(2);
+}
+
+function bundleVolumeInMegabytes(value) {
+    const match = String(value).match(/([\d.]+)\s*(gb|mb)/i);
+    if (!match) return Number.parseFloat(value) || 0;
+    const amount = Number(match[1]);
+    return match[2].toLowerCase() === 'gb' ? amount * 1024 : amount;
+}
+
+function updateCatalog() {
+    const query = bundleSearch.value.trim().toLowerCase();
+    const sort = bundleSort.value;
+    let visibleCount = 0;
+
+    networkCards.forEach(card => {
+        const grid = card.querySelector('.bundle-grid');
+        const choices = Array.from(grid.querySelectorAll('.bundle-choice'));
+        choices.sort((first, second) => {
+            const firstPrice = Number(first.dataset.price);
+            const secondPrice = Number(second.dataset.price);
+            const firstSize = bundleVolumeInMegabytes(first.dataset.volume);
+            const secondSize = bundleVolumeInMegabytes(second.dataset.volume);
+            if (sort === 'price-asc') return firstPrice - secondPrice;
+            if (sort === 'price-desc') return secondPrice - firstPrice;
+            if (sort === 'volume-desc') return secondSize - firstSize;
+            return firstSize - secondSize;
+        });
+
+        let visibleInNetwork = 0;
+        choices.forEach(choice => {
+            const matches = (choice.dataset.network + ' ' + choice.dataset.volume).toLowerCase().includes(query);
+            choice.hidden = !matches;
+            visibleInNetwork += matches ? 1 : 0;
+            visibleCount += matches ? 1 : 0;
+            grid.appendChild(choice);
+        });
+        card.hidden = visibleInNetwork === 0;
+    });
+    const selected = document.querySelector('input[name="bundle_choice"]:checked');
+    if (selected && selected.closest('.bundle-choice').hidden) selected.checked = false;
+    updateSummary();
+    document.getElementById('bundleCount').textContent = visibleCount + (visibleCount === 1 ? ' plan' : ' plans');
+    document.getElementById('bundleNoResults').hidden = visibleCount > 0;
+}
+
+bundleSearch.addEventListener('input', updateCatalog);
+bundleSort.addEventListener('change', updateCatalog);
+document.querySelectorAll('input[name="bundle_choice"]').forEach(input => input.addEventListener('change', updateSummary));
+updateCatalog();
+
+async function startCheckout(method) {
+    const buttons = [document.getElementById('momoButton'), document.getElementById('cardButton')];
+    const message = document.getElementById('checkoutMessage');
+    const selected = document.querySelector('input[name="bundle_choice"]:checked');
+    const bundle = selected ? storefrontBundles.find(item => String(item.id) === selected.value) : null;
+    const recipient = document.getElementById('recipient').value.trim();
+    const email = document.getElementById('customerEmail').value.trim();
+    message.textContent = '';
+    if (!bundle || !recipient) {
+        message.textContent = 'Select a bundle and enter the recipient number.';
+        return;
+    }
+    if (email && !document.getElementById('customerEmail').checkValidity()) {
+        message.textContent = 'Enter a valid email address, or leave it blank.';
+        return;
+    }
+    buttons.forEach(button => button.disabled = true);
+    try {
+        const createdResponse = await fetch('/orders/create', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                form_token: storefrontFormToken,
+                agent: storefrontAgentPath,
+                network: bundle.network,
+                volume: bundle.volume,
+                recipient: recipient,
+                email: email
+            })
+        });
+        const created = await createdResponse.json();
+        if (!createdResponse.ok) throw new Error(created.error || 'Could not create the order.');
+        if (method === 'card') {
+            const response = await fetch('/orders/' + encodeURIComponent(created.reference) + '/card', {method: 'POST'});
+            const payment = await response.json();
+            if (!response.ok) throw new Error(payment.error || 'Could not start card payment.');
+            window.location.assign(payment.authorization_url);
+            return;
+        }
+        const response = await fetch('/orders/' + encodeURIComponent(created.reference) + '/momo', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({payer: document.getElementById('payer').value.trim()})
+        });
+        const payment = await response.json();
+        if (!response.ok) throw new Error(payment.error || 'Could not send the MoMo prompt.');
+        if (payment.gateway_status === 'send_otp') {
+            window.location.assign('/orders/' + encodeURIComponent(created.reference) + '?otp=1');
+            return;
+        }
+        window.location.assign('/orders/' + encodeURIComponent(created.reference));
+    } catch (error) {
+        message.textContent = error.message || 'Could not start checkout. Please try again.';
+        buttons.forEach(button => button.disabled = false);
+    }
+}
+</script>
+{% endif %}
+</body>
+</html>

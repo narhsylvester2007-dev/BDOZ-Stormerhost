@@ -1,0 +1,113 @@
+{% extends "dashboard/layout.html" %}
+{% block title %}Storefront Applications{% endblock %}
+{% block page_content %}
+<div class="max-w-5xl mx-auto space-y-6">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800">Storefront Applications</h1>
+        <p class="text-sm text-slate-500 mt-1">Review shop applications and manage storefront orders and payouts.</p>
+        <a href="{{ url_for('storefront.admin_storefront_commerce') }}" class="inline-flex mt-3 px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">Manage storefront orders and payouts</a>
+    </div>
+    {% for application in applications %}
+    <article class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+        <div class="flex flex-wrap justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-bold text-slate-800">{{ application.shop_name }}</h2>
+                <p class="text-sm text-slate-500">Owner: {{ application.owner.username }} · {{ application.owner.email }}</p>
+            </div>
+            <span class="h-fit px-3 py-1 rounded-full text-xs font-bold uppercase
+                {% if application.status == 'pending' %}bg-amber-100 text-amber-700
+                {% elif application.status == 'approved' %}bg-green-100 text-green-700
+                {% else %}bg-red-100 text-red-700{% endif %}">{{ application.status }}</span>
+        </div>
+        <div class="grid md:grid-cols-2 gap-3 text-sm text-slate-700">
+            <p><strong>Requested URL:</strong> {{ application.requested_subdomain }}.{{ config.get('STOREFRONT_BASE_DOMAIN', 'bestdataofferzone.shop') }}</p>
+            <p><strong>Custom domain:</strong> {{ application.custom_domain or 'Not requested' }}</p>
+            <p><strong>Business:</strong> {{ application.business_name }}</p>
+            <p><strong>Contact:</strong> {{ application.contact_name }} · {{ application.contact_email }} · {{ application.contact_phone }}</p>
+            <p><strong>Payment settlement:</strong> Customer payments use BDOZ Paystack; shop earnings are paid after admin review.</p>
+        </div>
+        {% if application.storefront %}
+        <p class="text-sm text-slate-700">
+            <strong>Storefront status:</strong> {{ application.storefront.status }}
+            {% if application.storefront.status == 'active' %}
+            · <a class="text-blue-700 underline" href="https://{{ application.storefront.custom_domain or (application.storefront.subdomain ~ '.' ~ config.get('STOREFRONT_BASE_DOMAIN', 'bestdataofferzone.shop')) }}" target="_blank" rel="noopener noreferrer">Open live shop</a>
+            {% endif %}
+        </p>
+        {% if application.status == 'approved' and application.storefront.status == 'pending_setup' %}
+        <form method="post" class="space-y-3 border-t border-slate-100 pt-4">
+            <input type="hidden" name="application_id" value="{{ application.id }}">
+            <input type="hidden" name="decision" value="activate">
+            <input type="hidden" name="form_token" value="{{ activation_token }}">
+            <label class="flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" name="activation_confirmed" value="yes" required class="mt-1">
+                <span>I confirmed the storefront URL resolves and HTTPS works. If a custom domain was requested, its DNS and HTTPS are ready.</span>
+            </label>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Activate storefront</button>
+        </form>
+        {% endif %}
+        {% if application.status == 'approved' and application.storefront.status in ('active', 'suspended') %}
+        <form method="post" class="space-y-3 border-t border-slate-100 pt-4">
+            <input type="hidden" name="application_id" value="{{ application.id }}">
+            <input type="hidden" name="decision" value="{{ 'suspend' if application.storefront.status == 'active' else 'resume' }}">
+            <input type="hidden" name="form_token" value="{{ activation_token }}">
+            <label class="flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" name="control_confirmed" value="yes" required class="mt-1">
+                <span>
+                    {% if application.storefront.status == 'active' %}
+                    I understand suspending this storefront pauses customer purchases but keeps its owner BDOZ account and shop data.
+                    {% else %}
+                    I confirm this storefront may accept customer purchases again.
+                    {% endif %}
+                </span>
+            </label>
+            <button type="submit" class="px-4 py-2 rounded-xl {{ 'bg-red-600 hover:bg-red-700' if application.storefront.status == 'active' else 'bg-green-600 hover:bg-green-700' }} text-white font-semibold">
+                {{ 'Suspend storefront sales' if application.storefront.status == 'active' else 'Resume storefront sales' }}
+            </button>
+        </form>
+        {% endif %}
+        {% if application.status == 'approved' and storefront_agent_counts.get(application.storefront.id, 0) == 0 %}
+        <form method="post" class="space-y-3 border-t border-red-100 pt-4">
+            <input type="hidden" name="application_id" value="{{ application.id }}">
+            <input type="hidden" name="decision" value="delete">
+            <input type="hidden" name="form_token" value="{{ activation_token }}">
+            <label class="flex items-start gap-2 text-sm text-red-800">
+                <input type="checkbox" name="delete_confirmed" value="yes" required class="mt-1">
+                <span>Permanently delete this storefront and its data, including orders and wallet history. The owner's BDOZ account will remain.</span>
+            </label>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-semibold">Delete storefront</button>
+        </form>
+        {% elif application.status == 'approved' and application.storefront %}
+        <p class="border-t border-slate-100 pt-4 text-sm text-slate-500">
+            Storefront deletion is unavailable because this owner has recruited
+            {{ storefront_agent_counts.get(application.storefront.id, 0) }} agent{{ '' if storefront_agent_counts.get(application.storefront.id, 0) == 1 else 's' }}.
+        </p>
+        {% endif %}
+        {% endif %}
+        {% if application.business_description %}
+        <p class="text-sm text-slate-600">{{ application.business_description }}</p>
+        {% endif %}
+        {% if application.review_reason %}
+        <p class="text-sm text-red-700"><strong>Previous decision:</strong> {{ application.review_reason }}</p>
+        {% endif %}
+        {% if application.status == 'pending' %}
+        <div class="flex flex-col md:flex-row gap-3 border-t border-slate-100 pt-4">
+            <form method="post" class="flex-1 flex gap-2">
+                <input type="hidden" name="application_id" value="{{ application.id }}">
+                <input type="hidden" name="decision" value="approve">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold">Approve</button>
+            </form>
+            <form method="post" class="flex-1 flex gap-2">
+                <input type="hidden" name="application_id" value="{{ application.id }}">
+                <input type="hidden" name="decision" value="reject">
+                <input name="reason" required maxlength="500" placeholder="Required rejection reason"
+                    class="flex-1 rounded-xl border-slate-300 text-sm">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold">Reject</button>
+            </form>
+        </div>
+        {% endif %}
+    </article>
+    {% else %}
+    <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500">No storefront applications yet.</div>
+    {% endfor %}
+</div>
+{% endblock %}

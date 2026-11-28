@@ -1,0 +1,640 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}All Orders{% endblock %}
+{% block page_content %}
+
+{% if delivery_card and delivery_card.status != 'idle' %}
+{% include 'dashboard/_delivery_tracker.html' %}
+{% endif %}
+
+<div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold">All Orders</h1>
+    <div class="flex items-center space-x-3 text-sm">
+        {% if type_filter != 'withdrawal' %}
+        <div class="bg-green-50 border border-green-200 rounded-xl px-4 py-2 text-center">
+            <p class="text-[10px] font-bold uppercase text-green-500 tracking-wide">Revenue</p>
+            <p class="font-bold text-green-700">GH₵{{ '%.2f'|format(total_revenue) }}</p>
+        </div>
+        {% if type_filter == 'bundle' %}
+        <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2 text-center">
+            <p class="text-[10px] font-bold uppercase text-blue-500 tracking-wide">Cost</p>
+            <p class="font-bold text-blue-700">GH₵{{ '%.2f'|format(total_cost) }}</p>
+        </div>
+        <div class="bg-purple-50 border border-purple-200 rounded-xl px-4 py-2 text-center">
+            <p class="text-[10px] font-bold uppercase text-purple-500 tracking-wide">Profit</p>
+            <p class="font-bold text-purple-700">GH₵{{ '%.2f'|format(total_revenue - total_cost) }}</p>
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="bg-orange-50 border border-orange-200 rounded-xl px-4 py-2 text-center">
+            <p class="text-[10px] font-bold uppercase text-orange-500 tracking-wide">Paid Out</p>
+            <p class="font-bold text-orange-700">GH₵{{ '%.2f'|format(total_revenue) }}</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Type Tabs -->
+<div class="flex space-x-1 mb-5 bg-slate-100 p-1 rounded-xl w-fit">
+    <a href="{{ url_for('dashboard.admin_orders', type='bundle') }}"
+        class="px-4 py-2 text-sm font-semibold rounded-lg transition-all
+        {% if type_filter == 'bundle' %}bg-white text-slate-800 shadow-sm{% else %}text-slate-500 hover:text-slate-700{% endif %}">
+        Bundle Orders
+    </a>
+    <a href="{{ url_for('dashboard.admin_orders', type='topup') }}"
+        class="px-4 py-2 text-sm font-semibold rounded-lg transition-all
+        {% if type_filter == 'topup' %}bg-white text-slate-800 shadow-sm{% else %}text-slate-500 hover:text-slate-700{% endif %}">
+        Top-ups
+    </a>
+    <a href="{{ url_for('dashboard.admin_orders', type='withdrawal') }}"
+        class="px-4 py-2 text-sm font-semibold rounded-lg transition-all
+        {% if type_filter == 'withdrawal' %}bg-white text-slate-800 shadow-sm{% else %}text-slate-500 hover:text-slate-700{% endif %}">
+        Withdrawals
+    </a>
+</div>
+
+<!-- Filters -->
+<form method="GET" class="flex flex-wrap gap-2 mb-5">
+    <input type="hidden" name="type" value="{{ type_filter }}">
+    <input type="text" name="q" value="{{ search }}" placeholder="Search…"
+        class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white w-48">
+    <select name="status" class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <option value="">All Statuses</option>
+        <option value="completed"  {% if status_filter == 'completed'  %}selected{% endif %}>Completed</option>
+        <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>Processing</option>
+        <option value="on_hold"    {% if status_filter == 'on_hold'    %}selected{% endif %}>On Hold</option>
+        <option value="pending"    {% if status_filter == 'pending'    %}selected{% endif %}>Pending</option>
+        <option value="failed"     {% if status_filter == 'failed'     %}selected{% endif %}>Failed</option>
+        <option value="refunded"   {% if status_filter == 'refunded'   %}selected{% endif %}>Refunded</option>
+        <option value="awaiting_payment" {% if status_filter == 'awaiting_payment' %}selected{% endif %}>Awaiting Payment</option>
+        {% if type_filter == 'withdrawal' %}
+        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+        {% endif %}
+    </select>
+    {% if type_filter == 'bundle' %}
+    <select name="network" class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <option value="">All Networks</option>
+        {% for net in networks %}
+        <option value="{{ net }}" {% if network_filter == net %}selected{% endif %}>{{ net }}</option>
+        {% endfor %}
+    </select>
+    <select name="volume" class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <option value="">All Packages</option>
+        {% for v in bundle_volumes %}
+        <option value="{{ v }}" {% if volume_filter == v %}selected{% endif %}>{{ v }}</option>
+        {% endfor %}
+    </select>
+    <select name="source" class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <option value="">All Sources</option>
+        <option value="wallet" {% if source_filter == 'wallet' %}selected{% endif %}>Wallet</option>
+        <option value="link"   {% if source_filter == 'link'   %}selected{% endif %}>Purchase Link</option>
+        <option value="api"    {% if source_filter == 'api'    %}selected{% endif %}>API</option>
+        {% if current_user.role == 'admin' %}
+        <option value="storefront" {% if source_filter == 'storefront' %}selected{% endif %}>Storefront</option>
+        {% endif %}
+    </select>
+    {% endif %}
+    <input type="date" name="from" value="{{ date_from }}"
+        class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+    <span class="text-slate-400 text-sm self-center">to</span>
+    <input type="date" name="to" value="{{ date_to }}"
+        class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+    <button type="submit" onclick="setButtonLoading(this)" class="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700">Filter</button>
+    {% if search or status_filter or network_filter or source_filter or volume_filter or date_from or date_to %}
+    <a href="{{ url_for('dashboard.admin_orders', type=type_filter) }}"
+        class="px-4 py-2 bg-slate-100 text-slate-600 text-sm font-semibold rounded-xl hover:bg-slate-200">Clear</a>
+    {% endif %}
+</form>
+
+{% if type_filter == 'bundle' %}
+<div class="mb-4">
+    <a href="{{ url_for('dashboard.admin_export_orders') }}{% if date_from %}?from={{ date_from }}{% endif %}{% if date_to %}&to={{ date_to }}{% endif %}"
+        class="inline-flex items-center space-x-2 px-4 py-2 bg-green-50 border border-green-200 text-green-700 text-sm font-semibold rounded-xl hover:bg-green-100 transition-all">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        <span>Export CSV</span>
+    </a>
+    {% if current_user.role == 'admin' %}
+    <a href="{{ url_for('storefront.admin_storefront_commerce') }}"
+        class="inline-flex items-center px-4 py-2 text-sm font-semibold text-blue-700 hover:underline">Sync storefront orders</a>
+    <a href="{{ url_for('pmu.admin_orders') }}"
+        class="inline-flex items-center px-4 py-2 text-sm font-semibold text-blue-700 hover:underline">Manage PMU purchases</a>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Bundle / Top-up Orders Table -->
+{% if type_filter in ('bundle', 'topup') %}
+<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden overflow-x-auto">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 border-b border-slate-200">
+            <tr>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Reference</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">User</th>
+                {% if type_filter == 'bundle' %}
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Source</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Network</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Package</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Recipient</th>
+                {% endif %}
+                {% if type_filter == 'bundle' %}
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Provider</th>
+                {% endif %}
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Amount</th>
+                {% if type_filter == 'bundle' %}
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Cost</th>
+                {% endif %}
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Status</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Placed At</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-500">Order Age</th>
+                {% if type_filter == 'bundle' %}
+                <th class="text-left px-4 py-3 font-semibold text-slate-500">Delivered In</th>
+                {% endif %}
+                <th class="px-4 py-3"></th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for kind, tx in order_rows %}
+            {% if kind == 'storefront' %}
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-mono text-xs text-slate-400">{{ tx.reference }}</td>
+                <td class="px-4 py-3 font-semibold text-slate-700">{{ tx.storefront.owner.username }}
+                    <span class="block text-xs font-normal text-slate-400">{{ tx.storefront.name }} · Storefront</span>
+                </td>
+                <td class="px-4 py-3"><span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-purple-100 text-purple-600">API</span></td>
+                <td class="px-4 py-3 font-semibold">{{ tx.network }}</td>
+                <td class="px-4 py-3">{{ tx.volume }}</td>
+                <td class="px-4 py-3">{{ tx.recipient }}</td>
+                <td class="px-4 py-3"><span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-slate-100 text-slate-600">{{ tx.provider or '—' }}</span></td>
+                <td class="px-4 py-3 font-semibold">GH₵{{ '%.2f'|format(tx.amount|float) }}</td>
+                <td class="px-4 py-3 text-slate-500">GH₵{{ '%.2f'|format(tx.cost|float) }}</td>
+                <td class="px-4 py-3">
+                    <span id="storefront-status-{{ tx.id }}" class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                        {% if tx.status == 'completed' %}bg-green-100 text-green-600
+                        {% elif tx.status == 'failed' %}bg-red-100 text-red-600
+                        {% elif tx.status == 'refunded' %}bg-orange-100 text-orange-600
+                        {% elif tx.status == 'on_hold' %}bg-yellow-100 text-yellow-700
+                        {% elif tx.status == 'processing' %}bg-blue-100 text-blue-600
+                        {% elif tx.status == 'pending' %}bg-amber-100 text-amber-600
+                        {% elif tx.status == 'awaiting_payment' %}bg-purple-100 text-purple-600
+                        {% else %}bg-slate-100 text-slate-500{% endif %}">
+                        {% if tx.status == 'awaiting_payment' %}Awaiting{% elif tx.status == 'on_hold' %}On Hold{% else %}{{ tx.status }}{% endif %}
+                    </span>
+                </td>
+                <td class="px-4 py-3 text-slate-400 text-xs whitespace-nowrap">{{ tx.created_at.strftime('%d %b %Y %H:%M') }}</td>
+                <td class="px-4 py-3 text-slate-500 text-xs tabular-nums whitespace-nowrap">{{ storefront_timing.get(tx.id, {}).elapsed|default('—') }}</td>
+                <td class="px-4 py-3 text-slate-500 text-xs tabular-nums whitespace-nowrap">{{ storefront_timing.get(tx.id, {}).fulfillment|default('—') }}</td>
+                <td class="px-4 py-3">
+                    {% if current_user.role == 'admin' %}
+                    <button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-white bg-purple-700 hover:bg-purple-800 text-xs font-bold"
+                       data-id="{{ tx.id }}" data-reference="{{ tx.reference }}" data-status="{{ tx.status }}" data-payment-mode="{{ tx.payment_mode }}"
+                       onclick="openStatusModal(this, 'storefront')" title="Change storefront order status"
+                       aria-label="Change status for {{ tx.reference }}">✎ <span>Change status</span></button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-mono text-xs text-slate-400">
+                    {{ tx.reference }}
+                    {% if tx.retry_count and tx.retry_count > 0 %}
+                    <span class="block text-[10px] text-slate-400">retry #{{ tx.retry_count }}</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3 font-semibold text-slate-700">{{ user_map.get(tx.user_id, '—') }}
+                    {% if current_user.role == 'admin' and tx.price_type == 'pmu' and tx.pmu_purchase %}
+                    <span class="block text-xs font-normal text-slate-500">PMU member: {{ tx.pmu_purchase.member_id }}</span>
+                    {% endif %}
+                </td>
+                {% if type_filter == 'bundle' %}
+                <td class="px-4 py-3">
+                    {% if tx.price_type == 'pmu' %}
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-purple-100 text-purple-600">PMU</span>
+                    {% elif tx.payment_method == 'paystack' %}
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-orange-100 text-orange-600">Link</span>
+                    {% elif tx.payment_method == 'api' %}
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-purple-100 text-purple-600">API</span>
+                    {% else %}
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-blue-100 text-blue-600">Wallet</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3 font-semibold">{{ tx.network }}</td>
+                <td class="px-4 py-3">{{ tx.volume }}</td>
+                <td class="px-4 py-3">{{ tx.recipient }}</td>
+                {% endif %}
+                {% if type_filter == 'bundle' %}
+                <td class="px-4 py-3">
+                    {% set prov = (tx.provider or 'elsbee') | lower %}
+                    {% if prov == 'datamart' %}
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-teal-100 text-teal-700">Datamart</span>
+                    {% elif prov == 'elsbee' %}
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-indigo-100 text-indigo-700">Elsbee</span>
+                    {% elif prov == 'databosshub' %}
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-purple-100 text-purple-700">DataBossHub</span>
+                    {% elif prov == 'datawax' %}
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-pink-100 text-pink-700">Datawax</span>
+                    {% elif prov == 'wigal' %}
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-yellow-100 text-yellow-700">Wigal</span>
+                    {% else %}
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-slate-100 text-slate-600">{{ tx.provider or 'Elsbee' }}</span>
+                    {% endif %}
+                </td>
+                {% endif %}
+                <td class="px-4 py-3 font-semibold">GH₵{{ '%.2f'|format(tx.amount|float) }}</td>
+                {% if type_filter == 'bundle' %}
+                <td class="px-4 py-3 text-slate-500">GH₵{{ '%.2f'|format((tx.cost or 0)|float) }}</td>
+                {% endif %}
+                <td class="px-4 py-3">
+                    <span id="status-{{ tx.id }}" class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                        {% if tx.status == 'completed' %}bg-green-100 text-green-600
+                        {% elif tx.status == 'failed' %}bg-red-100 text-red-600
+                        {% elif tx.status == 'refunded' %}bg-orange-100 text-orange-600
+                        {% elif tx.status == 'on_hold' %}bg-yellow-100 text-yellow-700
+                        {% elif tx.status == 'processing' %}bg-blue-100 text-blue-600
+                        {% elif tx.status == 'pending' %}bg-amber-100 text-amber-600
+                        {% elif tx.status == 'awaiting_payment' %}bg-purple-100 text-purple-600
+                        {% else %}bg-slate-100 text-slate-500{% endif %}">
+                        {% if tx.status == 'awaiting_payment' %}Awaiting{% elif tx.status == 'on_hold' %}On Hold{% else %}{{ tx.status }}{% endif %}
+                    </span>
+                    {% if tx.datawax_order and tx.status in ('pending', 'processing', 'on_hold') %}
+                    <button onclick="refreshOne({{ tx.id }})" title="Refresh status"
+                        class="ml-1 text-slate-400 hover:text-blue-600 transition-colors align-middle">
+                        <i data-lucide="refresh-cw" class="w-3 h-3 inline" id="spin-{{ tx.id }}"></i>
+                    </button>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3 text-slate-400 text-xs whitespace-nowrap">{{ order_timing.get(tx.id, {}).placed|default(tx.created_at.strftime('%d %b %Y %H:%M')) }}</td>
+                <td class="px-4 py-3 text-slate-500 text-xs tabular-nums whitespace-nowrap">{{ order_timing.get(tx.id, {}).elapsed|default('—') }}</td>
+                {% if type_filter == 'bundle' %}
+                <td class="px-4 py-3 text-slate-500 text-xs tabular-nums whitespace-nowrap">
+                    {{ order_timing.get(tx.id, {}).fulfillment|default('—') }}
+                </td>
+                {% endif %}
+                {% set tx_amount = 'GH₵' ~ ('%.2f' % tx.amount|float) %}
+                {% set tx_date = tx.created_at.strftime('%d %b %Y %H:%M') %}
+                <td class="px-4 py-3 flex items-center gap-1">
+                    <button onclick="copyOrder(this,'{{ tx.reference }}','{{ tx.network }}','{{ tx.volume }}','{{ tx.recipient }}','{{ tx_amount }}','{{ tx.status }}','{{ tx_date }}')"
+                        title="Copy" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    </button>
+                    {% if current_user.role == 'admin' and type_filter == 'bundle' and tx.price_type != 'pmu' %}
+                    <button data-id="{{ tx.id }}" data-reference="{{ tx.reference }}" data-status="{{ tx.status }}"
+                        onclick="openStatusModal(this, 'transaction')"
+                        title="Change status" aria-label="Change status for {{ tx.reference }}"
+                        class="px-2 py-1 rounded-lg text-white bg-purple-700 hover:bg-purple-800 transition-all text-xs font-bold">
+                        ✎ Change status
+                    </button>
+                    {% if tx.payment_method in ('api', 'wallet') and tx.status in ('pending', 'processing', 'on_hold') and tx.retry_count and not tx.datawax_order %}
+                    <button type="button" data-id="{{ tx.id }}" data-reference="{{ tx.reference }}" data-status="{{ tx.status }}"
+                        onclick="openStatusModal(this, 'reconcile')" class="px-2 py-1 rounded-lg bg-amber-700 text-white text-xs font-bold">Reconcile retry</button>
+                    {% endif %}
+                    {% endif %}
+                    {% if current_user.role == 'admin' and type_filter == 'bundle' and tx.price_type == 'pmu' %}
+                    <button type="button" data-id="{{ tx.id }}" data-purchase-id="{{ tx.pmu_purchase.id if tx.pmu_purchase else '' }}"
+                       data-reference="{{ tx.reference }}" data-status="{{ tx.status }}"
+                       onclick="openStatusModal(this, 'pmu')" title="Change PMU order status"
+                       aria-label="Change status for {{ tx.reference }}"
+                       class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-white bg-purple-700 hover:bg-purple-800 text-xs font-bold">✎ <span>Change status</span></button>
+                    {% endif %}
+                    {% if tx.price_type != 'pmu' and tx.status == 'failed' and not (tx.payment_method == 'api' and tx.wallet_refunded) and type_filter == 'bundle' %}
+                    <button onclick="retryOrder({{ tx.id }}, this, {{ 'true' if tx.payment_method == 'api' else 'false' }}, {{ 'true' if tx.payment_method == 'api' and tx.wallet_refunded else 'false' }})"
+                        title="Retry order"
+                        class="px-2 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 transition-all text-xs font-bold">
+                        ↻
+                    </button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endif %}
+            {% else %}
+            <tr><td colspan="10" class="px-6 py-12 text-center text-slate-400">No records found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="text-xs text-slate-400 mt-3">
+    {% if pagination %}{{ pagination.total }} record(s) total — page {{ pagination.page }} of {{ pagination.pages }}
+    {% else %}{{ orders|length }} record(s) shown{% endif %}
+</p>
+{% if pagination and pagination.pages > 1 %}
+<div class="flex items-center space-x-1 mt-2">
+    {% if pagination.has_prev %}
+    <a href="{{ url_for('dashboard.admin_orders', type=type_filter, status=status_filter, network=network_filter, source=source_filter, volume=volume_filter, q=search, **{'from': date_from, 'to': date_to, 'page': pagination.prev_num}) }}"
+        class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 rounded-lg">← Prev</a>
+    {% endif %}
+    {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+        {% if p %}
+        <a href="{{ url_for('dashboard.admin_orders', type=type_filter, status=status_filter, network=network_filter, source=source_filter, volume=volume_filter, q=search, **{'from': date_from, 'to': date_to, 'page': p}) }}"
+            class="px-3 py-1.5 text-xs font-semibold rounded-lg {% if p == pagination.page %}bg-blue-600 text-white{% else %}bg-slate-100 hover:bg-slate-200{% endif %}">{{ p }}</a>
+        {% else %}
+        <span class="px-2 text-slate-400">…</span>
+        {% endif %}
+    {% endfor %}
+    {% if pagination.has_next %}
+    <a href="{{ url_for('dashboard.admin_orders', type=type_filter, status=status_filter, network=network_filter, source=source_filter, volume=volume_filter, q=search, **{'from': date_from, 'to': date_to, 'page': pagination.next_num}) }}"
+        class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 rounded-lg">Next →</a>
+    {% endif %}
+</div>
+{% endif %}
+{% if orders %}
+<button onclick="refreshAll()" id="refreshAllBtn"
+    class="mt-3 flex items-center space-x-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition-all">
+    <i data-lucide="refresh-cw" class="w-4 h-4" id="refreshAllIcon"></i>
+    <span id="refreshAllText">Refresh BDOZ Pending Orders</span>
+</button>
+<button onclick="retryPending()" id="retryBtn"
+    class="mt-2 flex items-center space-x-2 px-4 py-2 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-sm font-semibold rounded-xl transition-all">
+    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+    <span id="retryText">Retry Stuck BDOZ Orders (&gt;5 min)</span>
+</button>
+{% endif %}
+{% endif %}
+
+<!-- Withdrawals Table -->
+{% if type_filter == 'withdrawal' %}
+<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden overflow-x-auto">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 border-b border-slate-200">
+            <tr>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">#</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">User</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Amount</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">MoMo Number</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Network</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Status</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Note</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Date</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for wr in withdrawals %}
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3 text-slate-400 text-xs">#{{ wr.id }}</td>
+                <td class="px-4 py-3 font-semibold text-slate-700">{{ user_map.get(wr.user_id, '—') }}</td>
+                <td class="px-4 py-3 font-semibold">GH₵{{ '%.2f'|format(wr.amount|float) }}</td>
+                <td class="px-4 py-3 font-mono text-xs">{{ wr.momo_number }}</td>
+                <td class="px-4 py-3">{{ wr.momo_network }}</td>
+                <td class="px-4 py-3">
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                        {% if wr.status == 'approved' %}bg-green-100 text-green-600
+                        {% elif wr.status == 'rejected' %}bg-red-100 text-red-600
+                        {% else %}bg-amber-100 text-amber-600{% endif %}">
+                        {{ wr.status }}
+                    </span>
+                </td>
+                <td class="px-4 py-3 text-slate-400 text-xs">{{ wr.note or '—' }}</td>
+                <td class="px-4 py-3 text-slate-400 text-xs whitespace-nowrap">{{ wr.created_at.strftime('%d %b %Y %H:%M') }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="px-6 py-12 text-center text-slate-400">No withdrawals found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="text-xs text-slate-400 mt-3">{{ withdrawals|length }} record(s) shown</p>
+{% endif %}
+
+<!-- Manual Status Change Modal -->
+<div id="statusModal" class="hidden fixed inset-0 z-50 flex items-center justify-center px-4">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeStatusModal()"></div>
+    <div class="relative glass-card rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+        <h3 class="font-bold text-lg mb-1">Change Order Status</h3>
+        <p class="text-xs text-slate-400 font-mono mb-4" id="modalRef"></p>
+        <div class="mb-4">
+            <label class="block text-sm font-semibold text-slate-700 mb-2">New Status</label>
+            <select id="statusSelect" onchange="updateStatusDialog()" class="glass-input w-full px-4 py-3 rounded-xl text-sm">
+                <option value="pending">Pending</option>
+                <option value="on_hold">On Hold</option>
+                <option value="processing">Processing</option>
+                <option value="completed">Completed</option>
+                <option value="failed">Failed</option>
+                <option id="refundedOption" value="refunded">Refunded</option>
+            </select>
+        </div>
+        <div id="reconcileFields" class="hidden">
+            <label for="providerConfirmation" class="block text-xs text-slate-600 mb-1">Provider order ID if accepted, or provider confirmation if rejected (required for reconciliation)</label>
+            <input id="providerConfirmation" maxlength="100" class="glass-input w-full px-3 py-2 rounded-xl text-sm mb-3">
+        </div>
+        <p id="transactionStatusNotice" class="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-4">
+            ⚠️ <strong>Completed</strong> credits agent commission + sends delivery email.<br>
+            <strong>Failed</strong> refunds the buyer's wallet.<br>
+            <strong>Refunded</strong> refunds the buyer's wallet without failure email.
+            <br><strong>On Hold</strong> means the provider is verifying the recipient number; provider updates can change this status automatically.
+        </p>
+        <p id="specialStatusNotice" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-4">Confirm the status with the provider. Failed storefront orders follow their normal refund rules; PMU refunds are handled separately. Orders without a provider reference must be reconciled first.</p>
+        <div class="flex gap-3">
+            <button onclick="closeStatusModal()"
+                class="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">
+                Cancel
+            </button>
+            <button id="statusSubmitBtn" onclick="submitStatusChange()"
+                class="flex-1 px-4 py-2.5 glass-btn text-white font-semibold rounded-xl text-sm">
+                Save
+            </button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+function statusClass(s) {
+    if (s === 'completed')  return 'bg-green-100 text-green-600';
+    if (s === 'failed')     return 'bg-red-100 text-red-600';
+    if (s === 'refunded')   return 'bg-orange-100 text-orange-600';
+    if (s === 'on_hold')    return 'bg-yellow-100 text-yellow-700';
+    if (s === 'processing') return 'bg-blue-100 text-blue-600';
+    return 'bg-amber-100 text-amber-600';
+}
+function copyOrder(btn, ref, network, volume, recipient, amount, status, date) {
+    var text = ['Reference: '+ref,'Network:   '+network,'Package:   '+volume,'Recipient: '+recipient,'Amount:    '+amount,'Status:    '+status,'Date:      '+date].join('\n');
+    navigator.clipboard.writeText(text).then(function() {
+        var icon = btn.querySelector('i');
+        if (icon) { icon.setAttribute('data-lucide','check'); lucide.createIcons(); }
+        btn.classList.add('text-green-600');
+        setTimeout(function() { if (icon) { icon.setAttribute('data-lucide','copy'); lucide.createIcons(); } btn.classList.remove('text-green-600'); }, 2000);
+    });
+}
+function applyUpdate(item) {
+    var el = document.getElementById('status-' + item.id);
+    if (el) {
+        el.textContent = item.status === 'on_hold' ? 'On Hold' : item.status;
+        el.className = 'text-[10px] font-bold uppercase px-2 py-1 rounded-full ' + statusClass(item.status);
+    }
+}
+function refreshOne(txId) {
+    var icon = document.getElementById('spin-' + txId);
+    if (icon) icon.classList.add('animate-spin');
+    fetch('{{ url_for("dashboard.sync_order_status") }}', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({tx_id:txId}) })
+    .then(r=>r.json()).then(data=>{ (data.updated||[]).forEach(applyUpdate); }).catch(function(){})
+    .finally(function() { if (icon) icon.classList.remove('animate-spin'); });
+}
+function refreshAll() {
+    var btn=document.getElementById('refreshAllBtn'), icon=document.getElementById('refreshAllIcon'), text=document.getElementById('refreshAllText');
+    if (btn) btn.disabled=true; if (icon) icon.classList.add('animate-spin'); if (text) text.textContent='Refreshing…';
+    fetch('{{ url_for("dashboard.sync_order_status") }}', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({}) })
+    .then(r=>r.json()).then(data=>{
+        (data.updated||[]).forEach(applyUpdate);
+        if (text) text.textContent='Done — '+(data.updated||[]).length+' updated';
+        setTimeout(function(){ if (text) text.textContent='Refresh BDOZ Pending Orders'; if (btn) btn.disabled=false; }, 3000);
+    }).catch(function(){ if (text) text.textContent='Refresh BDOZ Pending Orders'; if (btn) btn.disabled=false; })
+    .finally(function(){ if (icon) icon.classList.remove('animate-spin'); });
+}
+function retryPending() {
+    var btn=document.getElementById('retryBtn'), text=document.getElementById('retryText');
+    if (!confirm('Retry all orders stuck in pending for more than 5 minutes?')) return;
+    if (btn) btn.disabled=true; if (text) text.textContent='Retrying…';
+    fetch('{{ url_for("dashboard.retry_pending_orders") }}', { method:'POST', headers:{'Content-Type':'application/json'} })
+    .then(r=>r.json()).then(data=>{
+        if (text) text.textContent='Done — '+data.recovered+' recovered, '+data.failed+' failed';
+        setTimeout(function(){ if (text) text.textContent='Retry Stuck BDOZ Orders (>5 min)'; if (btn) btn.disabled=false; location.reload(); }, 3000);
+    }).catch(function(){ if (text) text.textContent='Retry Stuck BDOZ Orders (>5 min)'; if (btn) btn.disabled=false; });
+}
+function retryOrder(txId, btn, isApi, wasRefunded) {
+    var message = isApi
+        ? (wasRefunded
+            ? 'Retry this API order? It will be charged again at the current API price.'
+            : 'Has the provider confirmed that the previous API delivery failed? Retry using the existing charge only.')
+        : 'Retry this failed order? Wallet-funded retries require sufficient balance and may charge the wallet again.';
+    if (!confirm(message)) return;
+    btn.disabled = true;
+    btn.textContent = 'Retrying…';
+    fetch('{{ url_for("dashboard.admin_retry_order") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tx_id: txId, provider_confirmed: isApi})
+    })
+    .then(r => r.json()).then(data => {
+        if (data.success) {
+            btn.textContent = '✓';
+            btn.classList.remove('bg-blue-500', 'hover:bg-blue-600');
+            btn.classList.add('bg-green-500', 'hover:bg-green-600');
+            setTimeout(() => location.reload(), 1500);
+        } else if (data.status === 'pending') {
+            alert(data.error || 'The order remains pending. Refresh its status before retrying.');
+            btn.disabled = true;
+            btn.textContent = 'Pending';
+        } else {
+            alert('Error: ' + (data.error || 'Retry failed'));
+            btn.disabled = false;
+            btn.textContent = '↻';
+        }
+    })
+    .catch(() => {
+        alert('Request failed');
+        btn.disabled = false;
+        btn.textContent = '↻';
+    });
+}
+
+var _statusButton = null;
+var _statusKind = null;
+function openStatusModal(button, kind) {
+    _statusButton = button;
+    _statusKind = kind;
+    document.getElementById('modalRef').textContent = button.dataset.reference;
+    document.getElementById('statusSelect').value = button.dataset.status;
+    document.getElementById('providerConfirmation').value = '';
+    document.getElementById('reconcileFields').classList.toggle('hidden', kind !== 'reconcile');
+    document.getElementById('transactionStatusNotice').classList.toggle('hidden', kind !== 'transaction' && kind !== 'reconcile');
+    document.getElementById('specialStatusNotice').classList.toggle('hidden', kind === 'transaction' || kind === 'reconcile');
+    updateStatusDialog();
+    document.getElementById('statusModal').classList.remove('hidden');
+}
+function updateStatusDialog() {
+    var refunded = document.getElementById('statusSelect').value === 'refunded';
+    var wallet = _statusKind === 'storefront' && ['owner_wallet', 'agent_wallet'].includes(_statusButton.dataset.paymentMode);
+    var external = refunded && (_statusKind === 'pmu' || (_statusKind === 'storefront' && !wallet));
+    document.getElementById('specialStatusNotice').textContent = external
+        ? 'Only record a refund already completed outside BDOZ. This action does not send money. The order must be failed and eligible.'
+        : refunded && wallet
+            ? 'Confirm non-delivery with the provider. Eligible paid wallet orders are marked Failed and refunded once. Uncertain orders need reconciliation.'
+            : 'Confirm the status with the provider. Failed storefront orders follow their normal refund rules; PMU refunds are handled separately. Orders without a provider reference must be reconciled first.';
+}
+function closeStatusModal() {
+    document.getElementById('statusModal').classList.add('hidden');
+    _statusButton = null;
+    _statusKind = null;
+}
+function submitStatusChange() {
+    var newStatus = document.getElementById('statusSelect').value;
+    var btn = document.getElementById('statusSubmitBtn');
+    var button = _statusButton, kind = _statusKind;
+    if (!button || !newStatus) { alert('Select a valid status.'); return; }
+    var confirmation = document.getElementById('providerConfirmation').value.trim();
+    if (kind === 'reconcile' && !confirmation) { alert('Enter the provider confirmation to reconcile this retry.'); return; }
+    if (kind === 'pmu' && !button.dataset.purchaseId) { alert('PMU purchase details are missing. Review this order in PMU management.'); return; }
+    var refunded = newStatus === 'refunded';
+    var wallet = kind === 'storefront' && ['owner_wallet', 'agent_wallet'].includes(button.dataset.paymentMode);
+    if (refunded && kind !== 'transaction' && kind !== 'reconcile') {
+        var warning = wallet
+            ? 'Has the provider confirmed non-delivery? This marks the order failed and refunds the wallet if eligible.'
+            : 'Has the external refund already been completed? This only records the refund and does not send money.';
+        if (!confirm(warning)) return;
+    }
+    var url = '{{ url_for("dashboard.admin_set_order_status") }}';
+    var options = {method:'POST', headers:{'Content-Type':'application/json', 'Accept':'application/json'},
+        body: JSON.stringify({tx_id: button.dataset.id, status: newStatus, provider_confirmation: confirmation})};
+    if (kind !== 'transaction' && kind !== 'reconcile') {
+        var form = new URLSearchParams();
+        form.set('action', refunded ? (kind === 'pmu' ? 'refunded' : wallet ? 'refund_wallet' : 'refund_paid')
+                                   : (kind === 'pmu' ? 'set_status' : 'order_set_status'));
+        form.set('form_token', kind === 'pmu' ? {{ session.get('pmu_admin_token', '')|tojson }} : {{ session.get('storefront_commerce_admin_token', '')|tojson }});
+        form.set(kind === 'pmu' ? 'purchase_id' : 'order_id', kind === 'pmu' ? button.dataset.purchaseId : button.dataset.id);
+        if (refunded) form.set('confirmed', 'yes');
+        form.set('status', newStatus);
+        url = kind === 'pmu' ? '{{ url_for("pmu.admin_orders") }}' : '{{ url_for("storefront.admin_storefront_commerce") }}';
+        options = {method:'POST', headers:{'Accept':'application/json'}, body:form};
+    }
+    btn.disabled = true; btn.textContent = 'Saving…';
+    fetch(url, options)
+    .then(function(r) {
+        if (!r.headers.get('content-type') || !r.headers.get('content-type').includes('application/json')) {
+            throw new Error('Session expired or server returned an unexpected response. Reload and try again.');
+        }
+        return r.json();
+    }).then(data=>{
+        if (data.success) {
+            var el = document.getElementById((kind === 'storefront' ? 'storefront-status-' : 'status-') + button.dataset.id);
+            var actualStatus = data.status || newStatus;
+            if (el) { el.textContent = actualStatus === 'on_hold' ? 'On Hold' : actualStatus; el.className = 'text-[10px] font-bold uppercase px-2 py-1 rounded-full ' + statusClass(actualStatus); }
+            button.dataset.status = actualStatus;
+            closeStatusModal();
+            if (data.message) alert(data.message);
+        } else { alert('Error: ' + (data.error || 'Unknown error')); }
+    }).catch(function(error){ alert(error.message || 'Request failed'); })
+    .finally(function(){ btn.disabled=false; btn.textContent='Save'; });
+}
+
+// ── Elapsed-time ticking on every row ──────────────────────────────────────────
+(function(){
+    function tick() {
+        var cells = document.querySelectorAll('.elapsed-cell[data-created-at]');
+        cells.forEach(function(cell){
+            var iso = cell.getAttribute('data-created-at');
+            if (!iso) return;
+            var created = new Date(iso).getTime();
+            if (isNaN(created)) return;
+            var diffSec = Math.floor((Date.now() - created) / 1000);
+            var days = Math.floor(diffSec / 86400);
+            var hours = Math.floor((diffSec % 86400) / 3600);
+            var mins  = Math.floor((diffSec % 3600) / 60);
+            var secs  = diffSec % 60;
+            var txt;
+            if (days > 0)    txt = days + 'd ' + hours + 'h ago';
+            else if (hours > 0) txt = hours + 'h ' + mins + 'm ago';
+            else if (mins > 0)  txt = mins + 'm ' + secs + 's ago';
+            else               txt = secs + 's ago';
+            cell.textContent = txt;
+        });
+    }
+    tick();
+    setInterval(tick, 1000);
+
+    // ── Auto-refresh pending/processing orders every 30 s ──────────────────────
+    setInterval(function(){
+        var btn = document.getElementById('refreshAllBtn');
+        if (btn && !btn.disabled) refreshAll();
+    }, 30000);
+})();
+</script>
+{% endblock %}

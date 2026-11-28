@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Page Not Found — Best Data Offer Zone{% endblock %}
+{% block content %}
+<div class="min-h-screen flex items-center justify-center px-4">
+    <div class="text-center max-w-md">
+        <div class="text-8xl font-black text-blue-600 mb-4" style="line-height:1">404</div>
+        <h1 class="text-2xl font-bold text-slate-800 mb-3">Page not found</h1>
+        <p class="text-slate-500 mb-8">The page you're looking for doesn't exist or has been moved.</p>
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+            <a href="javascript:history.back()"
+                class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition-all">
+                ← Go Back
+            </a>
+            <a href="{{ url_for('dashboard.index') if current_user and current_user.is_authenticated else url_for('auth.login') }}"
+                class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-all">
+                Go to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

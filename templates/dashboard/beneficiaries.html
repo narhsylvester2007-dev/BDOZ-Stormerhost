@@ -1,0 +1,93 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Saved Beneficiaries - Best Data Offer Zone{% endblock %}
+{% block page_content %}
+
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 class="text-2xl font-bold">Saved Beneficiaries</h1>
+        <p class="text-slate-500 text-sm">Manage your saved phone numbers for quick purchases</p>
+    </div>
+    <a href="{{ url_for('dashboard.add_beneficiary') }}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl transition-all flex items-center space-x-2">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>Add Beneficiary</span>
+    </a>
+</div>
+
+<!-- Wallet Balance -->
+<div class="mb-6">
+    <div class="glass-card rounded-2xl p-5">
+        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+            {% if current_user.role in ('agent', 'subagent') %}Top-up Balance{% else %}Wallet Balance{% endif %}
+        </p>
+        <p class="text-2xl font-bold text-slate-900">GH₵{{ '%.2f'|format(wallet_balance|float) }}</p>
+    </div>
+</div>
+
+<!-- Beneficiaries List -->
+{% if beneficiaries %}
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for beneficiary in beneficiaries %}
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 relative">
+        {% if beneficiary.is_favorite %}
+        <div class="absolute top-3 right-3">
+            <i data-lucide="star" class="w-5 h-5 text-amber-500 fill-amber-500"></i>
+        </div>
+        {% endif %}
+        <div class="flex items-center space-x-3 mb-4">
+            <div class="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold text-xl">
+                {{ beneficiary.name[0].upper() }}
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="font-bold text-slate-900 truncate">{{ beneficiary.name }}</p>
+                <p class="text-sm text-slate-500">{{ beneficiary.phone }}</p>
+                {% if beneficiary.network %}
+                <span class="inline-block mt-1 text-xs font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                    {{ beneficiary.network }}
+                </span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="flex space-x-2">
+            <form action="{{ url_for('dashboard.toggle_beneficiary_favorite', beneficiary_id=beneficiary.id) }}" method="POST">
+                <button type="submit" onclick="setButtonLoading(this)" class="flex-1 flex items-center justify-center space-x-1.5 py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 transition-all text-sm font-semibold text-slate-700">
+                    {% if beneficiary.is_favorite %}
+                    <i data-lucide="star-off" class="w-4 h-4"></i>
+                    <span>Unfav</span>
+                    {% else %}
+                    <i data-lucide="star" class="w-4 h-4"></i>
+                    <span>Fav</span>
+                    {% endif %}
+                </button>
+            </form>
+            <a href="{{ url_for('dashboard.edit_beneficiary', beneficiary_id=beneficiary.id) }}" class="flex-1 flex items-center justify-center space-x-1.5 py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 transition-all text-sm font-semibold text-slate-700">
+                <i data-lucide="edit" class="w-4 h-4"></i>
+                <span>Edit</span>
+            </a>
+            <a href="{{ url_for('dashboard.public_buy', username=current_user.username) }}?beneficiary={{ beneficiary.id }}" class="flex-1 flex items-center justify-center space-x-1.5 py-2 px-3 rounded-xl bg-green-500 hover:bg-green-600 text-white transition-all text-sm font-bold">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Buy</span>
+            </a>
+        </div>
+        <div class="mt-3">
+            <form action="{{ url_for('dashboard.delete_beneficiary', beneficiary_id=beneficiary.id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this beneficiary?');">
+                <button type="submit" onclick="setButtonLoading(this)" class="w-full text-sm text-red-500 hover:text-red-700 font-semibold">
+                    Delete
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+    <i data-lucide="users" class="w-16 h-16 text-slate-300 mx-auto mb-4"></i>
+    <p class="text-lg font-semibold text-slate-700 mb-2">No saved beneficiaries yet</p>
+    <p class="text-sm text-slate-500 mb-6">Add your first beneficiary to make purchases faster!</p>
+    <a href="{{ url_for('dashboard.add_beneficiary') }}" class="inline-flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl transition-all">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>Add Beneficiary</span>
+    </a>
+</div>
+{% endif %}
+
+{% endblock %}

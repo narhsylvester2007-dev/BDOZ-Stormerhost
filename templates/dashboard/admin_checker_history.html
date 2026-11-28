@@ -1,0 +1,209 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Checker History{% endblock %}
+{% block page_content %}
+
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 class="text-2xl font-bold">Checker Purchase History</h1>
+        <p class="text-slate-500 text-sm mt-1">All WAEC / BECE checker purchases across all users</p>
+    </div>
+    <div class="flex space-x-3">
+        <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2 text-center">
+            <p class="text-[10px] font-bold uppercase text-blue-500 tracking-wide">Total</p>
+            <p class="font-bold text-blue-700">{{ total }}</p>
+        </div>
+        <div class="bg-green-50 border border-green-200 rounded-xl px-4 py-2 text-center">
+            <p class="text-[10px] font-bold uppercase text-green-500 tracking-wide">Completed Revenue</p>
+            <p class="font-bold text-green-700">GH₵{{ '%.2f'|format(total_revenue) }}</p>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<form method="GET" class="flex flex-wrap gap-2 mb-5">
+    <input type="text" name="q" value="{{ search }}" placeholder="Search user / phone / ref…"
+        class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white w-52">
+    <select name="status" class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <option value="">All Statuses</option>
+        <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
+        <option value="pending"   {% if status_filter == 'pending'   %}selected{% endif %}>Pending</option>
+        <option value="failed"    {% if status_filter == 'failed'    %}selected{% endif %}>Failed</option>
+    </select>
+    <select name="type" class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <option value="">All Types</option>
+        <option value="WAEC" {% if type_filter == 'WAEC' %}selected{% endif %}>WAEC</option>
+        <option value="BECE" {% if type_filter == 'BECE' %}selected{% endif %}>BECE</option>
+    </select>
+    <button type="submit" onclick="setButtonLoading(this)" class="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700">Filter</button>
+    {% if search or status_filter or type_filter %}
+    <a href="{{ url_for('checker.admin_checker_history') }}"
+        class="px-4 py-2 bg-slate-100 text-slate-600 text-sm font-semibold rounded-xl hover:bg-slate-200">Clear</a>
+    {% endif %}
+</form>
+
+<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden overflow-x-auto">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 border-b border-slate-200">
+            <tr>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Reference</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">User</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Type</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Phone</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Amount</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Serial</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">PIN</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Status</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Date</th>
+                <th class="px-4 py-3"></th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for tx in purchases %}
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-mono text-xs text-slate-400">{{ tx.reference }}</td>
+                <td class="px-4 py-3 font-semibold text-slate-700">{{ user_map.get(tx.user_id, '—') }}</td>
+                <td class="px-4 py-3">
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                        {% if tx.checker_type == 'WAEC' %}bg-blue-100 text-blue-600{% else %}bg-purple-100 text-purple-600{% endif %}">
+                        {{ tx.checker_type }}
+                    </span>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">{{ tx.phone_number }}</td>
+                <td class="px-4 py-3 font-semibold">GH₵{{ '%.2f'|format(tx.amount|float) }}</td>
+                <td class="px-4 py-3 font-mono text-xs">{{ tx.serial_number or '—' }}</td>
+                <td class="px-4 py-3 font-mono text-xs font-bold text-slate-800">{{ tx.pin or '—' }}</td>
+                <td class="px-4 py-3">
+                    <span id="chk-status-{{ tx.id }}" class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                        {% if tx.status == 'completed' %}bg-green-100 text-green-600
+                        {% elif tx.status == 'failed' %}bg-red-100 text-red-600
+                        {% else %}bg-amber-100 text-amber-600{% endif %}">
+                        {{ tx.status }}
+                    </span>
+                </td>
+                <td class="px-4 py-3 text-slate-400 text-xs whitespace-nowrap">{{ tx.created_at.strftime('%d %b %Y %H:%M') }}</td>
+                <td class="px-4 py-3 flex items-center gap-1">
+                    <button onclick="openCheckerModal({{ tx.id }}, '{{ tx.status }}')"
+                        class="px-2 py-1 rounded-lg text-white bg-purple-500 hover:bg-purple-600 text-xs font-bold transition-all">
+                        ✎
+                    </button>
+                    {% if not tx.serial_number or not tx.pin %}
+                    <button onclick="fetchPin({{ tx.id }}, this)"
+                        title="Fetch serial & PIN from DataMart"
+                        class="px-2 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 text-xs font-bold transition-all">
+                        ↻
+                    </button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9" class="px-6 py-12 text-center text-slate-400">No checker purchases found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="text-xs text-slate-400 mt-3">{{ total }} record(s) total</p>
+
+<!-- Status Change Modal -->
+<div id="checkerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center px-4">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeCheckerModal()"></div>
+    <div class="relative bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+        <h3 class="font-bold text-lg mb-4">Change Checker Status</h3>
+        <select id="checkerStatusSelect" class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm mb-4 outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="completed">Completed</option>
+            <option value="pending">Pending</option>
+            <option value="failed">Failed</option>
+        </select>
+        <div class="flex gap-3">
+            <button onclick="closeCheckerModal()"
+                class="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">
+                Cancel
+            </button>
+            <button id="checkerSaveBtn" onclick="setButtonLoading(this);submitCheckerStatus()"
+                class="flex-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm">
+                Save
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+function fetchPin(txId, btn) {
+    btn.disabled = true; btn.textContent = '…';
+    fetch('{{ url_for("checker.admin_fetch_pin") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tx_id: txId})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            // Reload row data — simplest is a page reload
+            location.reload();
+        } else {
+            alert('Could not fetch: ' + (data.error || 'Unknown'));
+            btn.disabled = false; btn.textContent = '↻';
+        }
+    })
+    .catch(function() { alert('Request failed'); btn.disabled = false; btn.textContent = '↻'; });
+}
+
+var _checkerTxId = null;
+function openCheckerModal(id, status) {
+    _checkerTxId = id;
+    document.getElementById('checkerStatusSelect').value = status;
+    document.getElementById('checkerModal').classList.remove('hidden');
+}
+function closeCheckerModal() {
+    document.getElementById('checkerModal').classList.add('hidden');
+    _checkerTxId = null;
+}
+function submitCheckerStatus() {
+    var newStatus = document.getElementById('checkerStatusSelect').value;
+    var btn = document.getElementById('checkerSaveBtn');
+    btn.disabled = true; btn.textContent = 'Saving…';
+    fetch('{{ url_for("checker.admin_set_checker_status") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tx_id: _checkerTxId, status: newStatus})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            var el = document.getElementById('chk-status-' + _checkerTxId);
+            if (el) {
+                el.textContent = newStatus;
+                el.className = 'text-[10px] font-bold uppercase px-2 py-1 rounded-full '
+                    + (newStatus === 'completed' ? 'bg-green-100 text-green-600'
+                    : newStatus === 'failed' ? 'bg-red-100 text-red-600'
+                    : 'bg-amber-100 text-amber-600');
+            }
+            closeCheckerModal();
+        } else { alert('Error: ' + (data.error || 'Unknown')); }
+    })
+    .catch(function() { alert('Request failed'); })
+    .finally(function() { btn.disabled = false; btn.textContent = 'Save'; });
+}
+</script>
+
+{% if pagination and pagination.pages > 1 %}
+<div class="flex items-center space-x-1 mt-2">
+    {% if pagination.has_prev %}
+    <a href="{{ url_for('checker.admin_checker_history', q=search, status=status_filter, type=type_filter, page=pagination.prev_num) }}"
+        class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 rounded-lg">← Prev</a>
+    {% endif %}
+    {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+        {% if p %}
+        <a href="{{ url_for('checker.admin_checker_history', q=search, status=status_filter, type=type_filter, page=p) }}"
+            class="px-3 py-1.5 text-xs font-semibold rounded-lg {% if p == pagination.page %}bg-blue-600 text-white{% else %}bg-slate-100 hover:bg-slate-200{% endif %}">{{ p }}</a>
+        {% else %}
+        <span class="px-2 text-slate-400">…</span>
+        {% endif %}
+    {% endfor %}
+    {% if pagination.has_next %}
+    <a href="{{ url_for('checker.admin_checker_history', q=search, status=status_filter, type=type_filter, page=pagination.next_num) }}"
+        class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 rounded-lg">Next →</a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

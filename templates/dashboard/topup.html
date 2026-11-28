@@ -1,0 +1,318 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Top Up Wallet{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-2">Top Up Wallet</h1>
+<p class="text-slate-500 text-sm mb-6">Add funds to your wallet using Mobile Money. Approve the PIN on your phone — no redirect.</p>
+
+<div class="max-w-md">
+    <div class="glass-card rounded-2xl p-6 mb-4">
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Current Balance</p>
+                <p class="text-3xl font-bold text-slate-900">GH₵{{ '%.2f'|format(wallet_balance|float) }}</p>
+            </div>
+            <div class="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center">
+                <i data-lucide="wallet" class="w-6 h-6 text-blue-600"></i>
+            </div>
+        </div>
+
+        <div class="mb-5">
+            <label class="block text-sm font-semibold text-slate-700 mb-3">Select Amount (GH₵)</label>
+            <div class="grid grid-cols-3 gap-2 mb-3">
+                {% for amt in [10, 20, 50, 100, 200, 500] %}
+                <button type="button" onclick="setAmount({{ amt }}, this)"
+                    class="amount-btn py-3 border-2 border-slate-100 rounded-xl text-sm font-bold text-slate-600 hover:border-blue-300 transition-all">
+                    {{ amt }}
+                </button>
+                {% endfor %}
+            </div>
+            <div class="relative">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">GH₵</span>
+                <input type="number" id="customAmount" min="1" step="0.01" placeholder="Or enter custom amount"
+                    class="glass-input w-full pl-12 pr-4 py-3 rounded-xl transition-all">
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <label class="block text-sm font-semibold text-slate-700 mb-2">MoMo number to pay from</label>
+            <input type="tel" id="payerInput" value="{{ current_user.phone or '' }}" placeholder="024XXXXXXX"
+                class="glass-input w-full px-4 py-3 rounded-xl" inputmode="numeric" autocomplete="tel">
+            <p class="mt-1 text-xs text-slate-400">USSD PIN prompt is sent to this number.</p>
+        </div>
+
+        <div id="feePreview" class="hidden mb-3 p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-700">
+            <span id="feeText"></span>
+        </div>
+        <button type="button" id="payBtn" onclick="initTopup('momo')"
+            class="glass-btn ripple w-full text-white font-bold py-4 rounded-xl">
+            Pay with Mobile Money
+        </button>
+        {% if payment_provider == 'paystack' %}
+        <button type="button" id="cardBtn" onclick="initTopup('card')"
+            class="mt-2 w-full bg-white hover:bg-slate-50 text-slate-700 font-semibold py-3 rounded-xl border border-slate-200">
+            Pay with Card
+        </button>
+        {% endif %}
+    </div>
+
+    <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-700">
+        Payments are processed via {{ payment_provider|capitalize }}. Your wallet is credited after you approve on your phone.
+    </div>
+
+    {% if current_user.role == 'admin' %}
+    <div class="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-xl">
+        <p class="text-xs font-semibold text-slate-500 mb-2">Admin Test Topup</p>
+        <form method="POST" action="{{ url_for('topup.test_topup') }}" class="flex items-center gap-2">
+            <input type="number" name="amount" value="1" min="0.01" step="0.01"
+                class="w-24 px-3 py-2 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+            <button type="submit" class="px-4 py-2 bg-slate-700 text-white text-xs font-semibold rounded-lg hover:bg-slate-900">
+                Test Credit
+            </button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<div id="waitingModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl p-6 text-center shadow-xl">
+        <div class="mx-auto mb-4 h-12 w-12 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin"></div>
+        <h2 class="text-lg font-bold text-slate-800">Authorize on your phone</h2>
+        <p id="waitingText" class="mt-2 text-sm text-slate-500">Enter your MoMo PIN to complete this top-up.</p>
+        <p id="waitingRef" class="mt-3 text-xs font-mono text-slate-400"></p>
+        <button type="button" id="manualCheckBtn" onclick="executePollCheck(currentRef, true)"
+            class="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl">
+            I Have Approved on My Phone
+        </button>
+        <button type="button" onclick="cancelWaiting()" class="mt-2 w-full text-sm text-slate-500 py-2">
+            Cancel & Try Again
+        </button>
+    </div>
+</div>
+
+<div id="paymentData"
+    data-paystack-key="{{ paystack_key }}"
+    data-payment-provider="{{ payment_provider }}"
+    data-phone="{{ current_user.phone or '' }}"
+    data-wallet-url="{{ url_for('dashboard.wallet') }}"
+    style="display:none"></div>
+{% endblock %}
+
+{% block scripts %}
+{% if payment_provider == 'paystack' %}
+<script src="https://js.paystack.co/v1/inline.js"></script>
+{% endif %}
+<script>
+var selectedAmount = 0;
+var isPollingActive = false;
+var isPollRequestInFlight = false;
+var pollTimer = null;
+var pollAttempts = 0;
+var currentRef = '';
+var MAX_POLL_ATTEMPTS = 60;
+
+function calcFee(amt, provider) {
+    if (provider === 'paystack') return Math.round((amt * 1.03) * 100) / 100;
+    return amt;
+}
+
+function updateFeePreview() {
+    var data = document.getElementById('paymentData');
+    var provider = data.getAttribute('data-payment-provider');
+    var amt = parseFloat(document.getElementById('customAmount').value) || selectedAmount;
+    var preview = document.getElementById('feePreview');
+    var feeText = document.getElementById('feeText');
+    if (amt >= 1) {
+        var total = calcFee(amt, provider);
+        var fee = (total - amt).toFixed(2);
+        feeText.textContent = (provider === 'paystack' ? 'Paystack' : 'Moolre') + ' fee: GH₵' + fee + ' · Charged GH₵' + total.toFixed(2) + ' · GH₵' + amt.toFixed(2) + ' added to wallet';
+        preview.classList.remove('hidden');
+    } else {
+        preview.classList.add('hidden');
+    }
+}
+
+function setAmount(amt, btn) {
+    selectedAmount = amt;
+    document.getElementById('customAmount').value = amt;
+    document.querySelectorAll('.amount-btn').forEach(function(b) {
+        b.classList.remove('border-blue-500', 'bg-blue-50', 'text-blue-600');
+        b.classList.add('border-slate-100', 'text-slate-600');
+    });
+    btn.classList.add('border-blue-500', 'bg-blue-50', 'text-blue-600');
+    btn.classList.remove('border-slate-100', 'text-slate-600');
+    updateFeePreview();
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('customAmount').addEventListener('input', updateFeePreview);
+});
+
+function resetSubmitButton() {
+    var payBtn = document.getElementById('payBtn');
+    var cardBtn = document.getElementById('cardBtn');
+    if (payBtn) { payBtn.disabled = false; payBtn.textContent = 'Pay with Mobile Money'; }
+    if (cardBtn) cardBtn.disabled = false;
+}
+
+function showWaiting(ref, text) {
+    currentRef = ref;
+    document.getElementById('waitingRef').textContent = ref;
+    document.getElementById('waitingText').textContent = text || 'Enter your MoMo PIN on your phone.';
+    document.getElementById('waitingModal').classList.remove('hidden');
+}
+function hideWaiting() {
+    document.getElementById('waitingModal').classList.add('hidden');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+function cancelWaiting() {
+    stopStatusPolling();
+    hideWaiting();
+    resetSubmitButton();
+}
+function startStatusPolling(reference) {
+    stopStatusPolling();
+    isPollingActive = true;
+    pollAttempts = 0;
+    currentRef = reference;
+    executePollCheck(reference, false);
+}
+function stopStatusPolling() {
+    isPollingActive = false;
+    isPollRequestInFlight = false;
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+}
+function executePollCheck(reference, isManualCheck) {
+    if (!reference || (!isPollingActive && !isManualCheck)) return;
+    if (isPollRequestInFlight) return;
+    if (pollAttempts >= MAX_POLL_ATTEMPTS && !isManualCheck) {
+        stopStatusPolling();
+        alert('Still waiting. Keep this page open, or check your wallet shortly.');
+        resetSubmitButton();
+        return;
+    }
+    pollAttempts++;
+    isPollRequestInFlight = true;
+    var manualBtn = document.getElementById('manualCheckBtn');
+    if (isManualCheck && manualBtn) { manualBtn.disabled = true; manualBtn.textContent = 'Checking...'; }
+    var controller = null, timeoutId = null;
+    if (typeof AbortController !== 'undefined') {
+        controller = new AbortController();
+        timeoutId = setTimeout(function() { try { controller.abort(); } catch (e) {} }, 8000);
+    }
+    fetch('/wallet/topup/check-status?reference=' + encodeURIComponent(reference), {
+        method: 'GET',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+    })
+    .then(function(res) {
+        if (timeoutId) clearTimeout(timeoutId);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+    })
+    .then(function(data) {
+        isPollRequestInFlight = false;
+        if (isManualCheck && manualBtn) { manualBtn.disabled = false; manualBtn.textContent = 'I Have Approved on My Phone'; }
+        if (!isPollingActive && !isManualCheck) return;
+        if (data.status === 'success') {
+            stopStatusPolling();
+            hideWaiting();
+            window.location.href = document.getElementById('paymentData').getAttribute('data-wallet-url');
+        } else if (data.status === 'failed') {
+            stopStatusPolling();
+            hideWaiting();
+            resetSubmitButton();
+            alert(data.message || 'Payment failed or was cancelled.');
+        } else if (isPollingActive) {
+            pollTimer = setTimeout(function() { executePollCheck(reference, false); }, 3500);
+        }
+    })
+    .catch(function() {
+        if (timeoutId) clearTimeout(timeoutId);
+        isPollRequestInFlight = false;
+        if (isManualCheck && manualBtn) { manualBtn.disabled = false; manualBtn.textContent = 'I Have Approved on My Phone'; }
+        if (isPollingActive) pollTimer = setTimeout(function() { executePollCheck(reference, false); }, 4500);
+    });
+}
+
+function initTopup(method) {
+    var data = document.getElementById('paymentData');
+    var provider = data.getAttribute('data-payment-provider');
+    var amt = parseFloat(document.getElementById('customAmount').value) || selectedAmount;
+    if (!amt || amt < 1) { alert('Please enter a valid amount (minimum GH₵1)'); return; }
+    var payer = (document.getElementById('payerInput').value || data.getAttribute('data-phone') || '').trim();
+    var payBtn = document.getElementById('payBtn');
+    var cardBtn = document.getElementById('cardBtn');
+    payBtn.disabled = true;
+    if (cardBtn) cardBtn.disabled = true;
+    payBtn.textContent = 'Preparing...';
+
+    if (provider !== 'paystack') {
+        var ref = 'TOPUP_' + Date.now();
+        fetch('{{ url_for("topup.create_moolre_payment") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ amount: amt.toFixed(2), reference: ref, payer: payer })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.error) { alert(d.error); resetSubmitButton(); return; }
+            window.location.href = d.payment_url;
+        })
+        .catch(function() { alert('Failed to initialize payment.'); resetSubmitButton(); });
+        return;
+    }
+
+    fetch('{{ url_for("topup.init_topup_order") }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: amt })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(init) {
+        if (init.error) { alert(init.error); resetSubmitButton(); return; }
+        var txRef = init.reference;
+        if (method === 'card') {
+            fetch('{{ url_for("topup.init_topup_card") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reference: txRef })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(card) {
+                if (card.error) { alert(card.error); resetSubmitButton(); return; }
+                var handler = PaystackPop.setup({
+                    key: data.getAttribute('data-paystack-key'),
+                    access_code: card.access_code,
+                    onClose: function() { resetSubmitButton(); },
+                    callback: function() {
+                        showWaiting(txRef, 'Confirming card payment...');
+                        startStatusPolling(txRef);
+                    }
+                });
+                handler.openIframe();
+            })
+            .catch(function() { alert('Could not start card checkout.'); resetSubmitButton(); });
+            return;
+        }
+        fetch('{{ url_for("topup.charge_topup_momo") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reference: txRef, payer: payer })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(chg) {
+            if (chg.error) { alert(chg.error); resetSubmitButton(); return; }
+            if (chg.status === 'success') {
+                window.location.href = data.getAttribute('data-wallet-url');
+                return;
+            }
+            showWaiting(txRef, chg.display_text);
+            startStatusPolling(txRef);
+        })
+        .catch(function() { alert('Could not send MoMo prompt.'); resetSubmitButton(); });
+    })
+    .catch(function() { alert('Something went wrong.'); resetSubmitButton(); });
+}
+</script>
+{% endblock %}

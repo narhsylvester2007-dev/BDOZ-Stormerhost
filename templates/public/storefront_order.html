@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f1117">
+    <title>Order {{ order.reference }} | {{ storefront.name }}</title>
+    {% if storefront.logo_data %}<link rel="icon" type="{{ storefront.logo_mime }}" href="/storefront-assets/logo">{% endif %}
+    <style>
+        :root { color-scheme: dark; --shop-primary: {{ storefront.primary_color or '#0ea5e9' }}; }
+        * { box-sizing: border-box; }
+        body { display: grid; min-height: 100vh; place-items: center; margin: 0; padding: 22px 16px; background: #0f1117; color: #f1f5f9; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        main.order-status-card { width: min(620px, 100%); padding: clamp(22px, 6vw, 38px); border: 1px solid #252d3d; border-radius: 22px; background: #181c27; box-shadow: 0 24px 70px #0004; }
+        .shop-name { display:flex;align-items:center;gap:11px;margin:0;color:#94a3b8;font-size:11px;font-weight:850;letter-spacing:.16em;text-transform:uppercase; }
+        .brand-mark { display:grid;width:38px;height:38px;place-items:center;overflow:hidden;border-radius:12px;background:var(--shop-primary);color:white;letter-spacing:0; }
+        h1 { margin: 8px 0 22px; color: var(--shop-primary); font-size: clamp(28px, 6vw, 36px); letter-spacing: -.04em; }
+        .row { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid #30394a; }
+        .row span { color: #94a3b8; font-size: 13px; }
+        .row strong { max-width: 62%; color: #f8fafc; font-size: 13px; text-align: right; overflow-wrap: anywhere; }
+        .timeline { margin: 20px 0 0; padding: 0; list-style: none; }
+        .timeline-item { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 12px; padding: 0 0 18px; }
+        .timeline-item:not(:last-child)::before { position: absolute; top: 14px; bottom: -1px; left: 6px; width: 2px; background: #364153; content: ""; }
+        .timeline-dot { z-index: 1; width: 14px; height: 14px; border: 3px solid var(--shop-primary); border-radius: 50%; background: #181c27; }
+        .timeline-title { color: #f8fafc; font-size: 12px; font-weight: 850; text-transform: capitalize; }
+        .timeline-message, .timeline-time { display: block; margin-top: 4px; color: #94a3b8; font-size: 11px; line-height: 1.5; }
+        .timeline-time { color: #64748b; font-size: 10px; }
+        .status { margin: 20px 0 0; padding: 15px; border: 1px solid #1e5270; border-radius: 13px; background: #102b3b; color: #bae6fd; font-size: 14px; line-height: 1.6; }
+        .warning { border-color: #7c5424; background: #2a2117; color: #fcd9a5; }
+        h2 { margin: 24px 0 8px; font-size: 18px; }
+        label { display: block; margin-top: 14px; color: #cbd5e1; font-size: 13px; font-weight: 750; }
+        input, select { display: block; width: 100%; min-height: 48px; margin-top: 7px; padding: 0 13px; border: 1px solid #364153; border-radius: 11px; background: #0f1117; color: #f1f5f9; font: inherit; }
+        button { min-height: 46px; margin-top: 16px; padding: 0 16px; border: 0; border-radius: 11px; background: var(--shop-primary); color: white; cursor: pointer; font: inherit; font-size: 13px; font-weight: 850; }
+        a { display: inline-flex; margin-top: 22px; color: var(--shop-primary); font-size: 13px; font-weight: 800; text-decoration: none; }
+        a:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+        {% include 'public/storefront_theme_overrides.html' %}
+        {% include 'public/_storefront_delivery_style.html' %}
+    </style>
+    {% include 'public/rounded_rectangles.html' %}
+</head>
+<body data-shop-style="{{ storefront.theme_style or 'dark' }}">
+<main class="order-status-card">
+    <p class="shop-name"><span class="brand-mark">{% if storefront.logo_data %}<img class="brand-image" src="/storefront-assets/logo" alt="">{% else %}{{ storefront.name[:1]|upper }}{% endif %}</span>{{ storefront.name }}</p>
+    <h1>Order status</h1>
+    <div class="row"><span>Reference</span><strong>{{ order.reference }}</strong></div>
+    <div class="row"><span>Bundle</span><strong>{{ order.network }} · {{ order.volume }}</strong></div>
+    <div class="row"><span>Recipient</span><strong>{{ order.recipient }}</strong></div>
+    <div class="row"><span>Bundle price</span><strong>GH₵{{ '%.2f'|format(order.amount) }}</strong></div>
+    <div class="row"><span>Total charged</span><strong>GH₵{{ '%.2f'|format(order.charge_amount) }}</strong></div>
+    {% include 'public/_storefront_delivery_progress.html' %}
+    <p id="orderStatus" class="status" role="status" aria-live="polite">
+        {% if order.payment_status == 'refund_required' %}
+            Payment was received, but the order could not be completed. Contact the shop with this reference.
+        {% elif order.status == 'awaiting_payment' %}
+            Payment is awaiting confirmation.
+        {% elif order.status == 'pending' %}
+            Your order is queued.
+        {% elif order.status == 'processing' %}
+            Your order is being processed.
+        {% elif order.status == 'on_hold' %}
+            Your order is on hold. Please check again later.
+        {% elif order.status == 'completed' %}
+            Your order is complete.
+        {% elif order.payment_status == 'failed' %}
+            Payment was not completed. Place a new order if you want to try again.
+        {% elif order.payment_status == 'refunded' %}
+            A refund has been recorded for this order.
+        {% elif order.payment_status == 'refund_requested' %}
+            Your refund request was received and is awaiting review.
+        {% elif order.status == 'failed' %}
+            Your order could not be completed. Contact the shop with this reference.
+        {% endif %}
+    </p>
+    {% if needs_otp %}
+    <section id="paystackOtpForm" class="status warning" aria-labelledby="paystackOtpTitle">
+        <h2 id="paystackOtpTitle">Verify your phone number</h2>
+        <p>Paystack sent a verification code to your phone. Enter it below to continue your payment.</p>
+        <label for="paystackOtp">Verification code</label>
+        <input id="paystackOtp" type="text" inputmode="numeric" autocomplete="one-time-code"
+            maxlength="10" pattern="[0-9]{4,10}" placeholder="Enter the code sent by Paystack">
+        <p id="paystackOtpError" role="alert" hidden></p>
+        <button id="submitPaystackOtp" type="button" onclick="submitStorefrontOtp()">Verify code</button>
+    </section>
+    {% endif %}
+    <h2>Delivery timeline</h2>
+    <ol class="timeline" id="deliveryTimeline" aria-live="polite">
+        <li class="timeline-item" id="orderCreatedEvent"><span class="timeline-dot"></span><span><strong class="timeline-title">Order placed</strong><small class="timeline-message">Your order was received by {{ storefront.name }}.</small><time class="timeline-time">{{ order.created_at.strftime('%d %b %Y %H:%M') }}</time></span></li>
+        {% for event in delivery_events %}
+        <li class="timeline-item"><span class="timeline-dot"></span><span><strong class="timeline-title">{{ event.status|replace('_', ' ') }}</strong><small class="timeline-message">{{ event.message }}</small><time class="timeline-time" datetime="{{ event.created_at.isoformat() }}">{{ event.created_at.strftime('%d %b %Y %H:%M') }}</time></span></li>
+        {% endfor %}
+    </ol>
+    {% if order.status == 'failed' and order.payment_status == 'refund_required' and order.payment_mode not in ('owner_wallet', 'owner_paystack') %}
+        {% if order.refund_request %}
+        <p class="status warning">Refund request received for {{ order.refund_request.momo_network }} {{ order.refund_request.momo_number }}. Your shop will update this order after the refund is sent.</p>
+        {% else %}
+        <form method="post" action="/orders/{{ order.reference }}/refund">
+            <input type="hidden" name="form_token" value="{{ form_token }}">
+            <h2>Request a refund</h2>
+            <label>MoMo number for refund
+                <input name="momo_number" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="0241234567">
+            </label>
+            <label>Mobile network
+                <select name="momo_network" required>
+                    <option value="">Select network</option>
+                    <option value="MTN">MTN</option>
+                    <option value="AT">AT</option>
+                    <option value="TEL">Telecel</option>
+                </select>
+            </label>
+            <button type="submit">Request full refund</button>
+        </form>
+        {% endif %}
+    {% elif order.payment_status == 'refund_requested' %}
+    <p class="status warning">Refund request received. Your shop will update this order after the refund is sent.</p>
+    {% elif order.payment_status == 'refunded' %}
+    <p class="status">Refund recorded. Contact the shop if you need help.</p>
+    {% endif %}
+    {% if order.payment_mode in ('owner_wallet', 'owner_paystack') %}
+    <a href="/dashboard/all-orders">Return to owner dashboard</a>
+    {% else %}
+    <a href="/">Return to {{ storefront.name }}</a>
+    {% endif %}
+</main>
+<script>
+const orderStatusUrl = '/orders/{{ order.reference }}/status';
+const statusElement = document.getElementById('orderStatus');
+const timelineElement = document.getElementById('deliveryTimeline');
+let paymentNeedsOtp = {{ needs_otp | tojson }};
+let attempts = 0;
+const terminal = new Set(['completed', 'failed']);
+function renderTimeline(events) {
+    if (!Array.isArray(events) || !timelineElement) return;
+    const createdEvent = timelineElement.querySelector('#orderCreatedEvent');
+    timelineElement.replaceChildren(createdEvent ? createdEvent.cloneNode(true) : document.createElement('li'));
+    events.forEach(function(event) {
+        const item = document.createElement('li');
+        item.className = 'timeline-item';
+        const dot = document.createElement('span');
+        dot.className = 'timeline-dot';
+        const details = document.createElement('span');
+        const title = document.createElement('strong');
+        title.className = 'timeline-title';
+        title.textContent = event.status.replace(/_/g, ' ');
+        const message = document.createElement('small');
+        message.className = 'timeline-message';
+        message.textContent = event.message;
+        const time = document.createElement('time');
+        time.className = 'timeline-time';
+        time.dateTime = event.created_at;
+        time.textContent = new Date(event.created_at).toLocaleString();
+        details.append(title, message, time);
+        item.append(dot, details);
+        timelineElement.append(item);
+    });
+}
+async function refreshOrderStatus() {
+    if (paymentNeedsOtp) return;
+    if (attempts++ >= 40) return;
+    try {
+        const response = await fetch(orderStatusUrl, {cache: 'no-store', headers: {'Accept': 'application/json'}});
+        if (response.ok) {
+            const result = await response.json();
+            const progress = document.getElementById('deliveryProgress');
+            const stages = {awaiting_payment: 0, pending: 1, processing: 2, completed: 3};
+            const needsAttention = ['failed', 'refunded', 'refund_required', 'refund_requested'].includes(result.payment_status);
+            const stage = !needsAttention && Object.prototype.hasOwnProperty.call(stages, result.status) ? stages[result.status] : -1;
+            progress.querySelector('.delivery-state').textContent = result.status.replace(/_/g, ' ');
+            progress.querySelector('.delivery-steps').hidden = stage < 0;
+            progress.querySelector('.delivery-progress-note').hidden = stage >= 0;
+            progress.querySelectorAll('.delivery-steps li').forEach(function(item, index) { item.classList.toggle('is-reached', index <= stage); });
+            statusElement.textContent = result.payment_status === 'refund_required'
+                ? 'Payment was received, but the order could not be completed. Contact the shop with this reference.'
+                : result.message;
+            statusElement.classList.toggle('warning', result.payment_status === 'refund_required');
+            renderTimeline(result.events);
+            if (terminal.has(result.status)) return;
+        } else {
+            statusElement.textContent = 'Could not refresh order status. Retrying shortly.';
+        }
+    } catch (error) {
+        statusElement.textContent = 'Could not refresh order status. Retrying shortly.';
+    }
+    window.setTimeout(refreshOrderStatus, 7000);
+}
+async function submitStorefrontOtp() {
+    const input = document.getElementById('paystackOtp');
+    const error = document.getElementById('paystackOtpError');
+    const button = document.getElementById('submitPaystackOtp');
+    const otp = input.value.trim();
+    if (!/^[0-9]{4,10}$/.test(otp)) {
+        error.textContent = 'Enter the verification code sent by Paystack.';
+        error.hidden = false;
+        return;
+    }
+    button.disabled = true;
+    button.textContent = 'Verifying...';
+    error.hidden = true;
+    try {
+        const response = await fetch('/orders/{{ order.reference }}/otp', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({otp: otp})
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Could not verify the code.');
+        if (result.gateway_status === 'send_otp') {
+            error.textContent = result.message || 'Paystack requested another verification code.';
+            error.hidden = false;
+            input.value = '';
+            return;
+        }
+        paymentNeedsOtp = false;
+        document.getElementById('paystackOtpForm').hidden = true;
+        statusElement.textContent = result.message || 'Code accepted. Waiting for payment confirmation.';
+        refreshOrderStatus();
+    } catch (errorResult) {
+        error.textContent = errorResult.message || 'Could not verify the code.';
+        error.hidden = false;
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Verify code';
+    }
+}
+if (!paymentNeedsOtp && !terminal.has({{ order.status | tojson }})) window.setTimeout(refreshOrderStatus, 2500);
+</script>
+</body>
+</html>

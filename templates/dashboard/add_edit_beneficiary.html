@@ -1,0 +1,55 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}{{ 'Edit' if beneficiary else 'Add' }} Beneficiary - Best Data Offer Zone{% endblock %}
+{% block page_content %}
+
+<div class="mb-6">
+    <a href="{{ url_for('dashboard.beneficiaries') }}" class="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-800 font-semibold">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to Beneficiaries</span>
+    </a>
+</div>
+
+<div class="max-w-md">
+    <div class="bg-white rounded-2xl border border-slate-200 p-6">
+        <h1 class="text-2xl font-bold mb-1">{{ 'Edit' if beneficiary else 'Add' }} Beneficiary</h1>
+        <p class="text-slate-500 text-sm mb-6">Save a phone number for quick purchases</p>
+        
+        <form method="POST" class="space-y-5">
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Name</label>
+                <input type="text" name="name" value="{{ beneficiary.name if beneficiary else '' }}" required
+                       class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                       placeholder="e.g., Mom">
+            </div>
+            
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Phone Number</label>
+                <input type="tel" name="phone" value="{{ beneficiary.phone if beneficiary else '' }}" required
+                       class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                       placeholder="e.g., 0241234567">
+            </div>
+            
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Network (Optional)</label>
+                <select name="network" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                    <option value="">Auto-detect</option>
+                    <option value="MTN" {{ 'selected' if beneficiary and beneficiary.network == 'MTN' else '' }}>MTN</option>
+                    <option value="AT" {{ 'selected' if beneficiary and beneficiary.network == 'AT' else '' }}>AirtelTigo</option>
+                    <option value="TEL" {{ 'selected' if beneficiary and beneficiary.network == 'TEL' else '' }}>Telecel</option>
+                </select>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+                <input type="checkbox" name="is_favorite" id="is_favorite" {{ 'checked' if beneficiary and beneficiary.is_favorite else '' }}
+                       class="w-5 h-5 accent-blue-600">
+                <label for="is_favorite" class="text-sm font-semibold text-slate-700">Mark as favorite</label>
+            </div>
+            
+            <button type="submit" onclick="setButtonLoading(this)" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all">
+                {{ 'Save Changes' if beneficiary else 'Add Beneficiary' }}
+            </button>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

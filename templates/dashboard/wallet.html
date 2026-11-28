@@ -1,0 +1,145 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Wallet{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-6">Wallet</h1>
+<div class="max-w-md">
+    <div class="bg-blue-600 rounded-2xl p-6 text-white mb-6">
+        <p class="text-sm font-medium opacity-80 mb-1">Available Balance</p>
+        <p class="text-4xl font-bold">GH₵{{ '%.2f'|format(wallet_balance|float) }}</p>
+        <p class="text-sm opacity-70 mt-2">{{ current_user.username }}</p>
+        <a href="{{ url_for('topup.topup_page') }}"
+            class="inline-block mt-4 bg-white text-blue-600 font-bold text-sm px-5 py-2 rounded-xl hover:bg-blue-50 transition-all">
+            + Top Up Wallet
+        </a>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-4">
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="font-semibold">Your Purchase Link</h2>
+            <form method="POST" action="{{ url_for('dashboard.toggle_link') }}">
+                <button type="submit" onclick="setButtonLoading(this)"
+                    class="text-xs font-bold px-3 py-1.5 rounded-lg border transition-all
+                    {% if current_user.link_active %}bg-green-50 text-green-600 border-green-200 hover:bg-green-100
+                    {% else %}bg-red-50 text-red-600 border-red-200 hover:bg-red-100{% endif %}">
+                    {{ '🟢 Active' if current_user.link_active else '🔴 Inactive' }}
+                </button>
+            </form>
+        </div>
+        <div class="flex items-center space-x-2 mb-3">
+            <code class="flex-1 bg-slate-50 px-3 py-2 rounded-lg text-xs font-mono text-slate-600 break-all" id="purchaseLink">
+                {% if current_user.role == 'admin' %}{{ request.host_url }}buy/direct-purchase{% else %}{{ request.host_url }}buy/{{ current_user.username }}{% endif %}
+            </code>
+            <button onclick="navigator.clipboard.writeText(document.getElementById('purchaseLink').textContent.trim())"
+                class="p-2 text-slate-400 hover:text-blue-600 transition-colors">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+            </button>
+        </div>
+        <p class="text-xs text-slate-400 mb-4">Share this link with your customers. They pay and data is delivered automatically.</p>
+        <div class="flex gap-2 mb-4">
+            <a href="https://wa.me/?text={{ ('Check out my data bundle store: ' + request.host_url + 'buy/' + (current_user.username | replace(' ', '-') if current_user.role != 'admin' else 'direct-purchase')) | urlencode }}"
+               target="_blank"
+               class="flex items-center space-x-2 px-4 py-2 bg-green-500 hover:bg-green-600 text-white text-xs font-semibold rounded-xl transition-all">
+                <span>📲</span><span>Share on WhatsApp</span>
+            </a>
+        </div>
+
+        <!-- QR Code -->
+        <div class="border-t border-slate-100 pt-4 mb-4">
+            <p class="text-xs font-semibold text-slate-600 mb-2">QR Code</p>
+            <div id="qrcode" class="flex justify-center mb-2"></div>
+            <button onclick="downloadQR()" class="w-full text-xs font-semibold text-blue-600 hover:text-blue-700 py-1">
+                ⬇️ Download QR Code
+            </button>
+        </div>
+        <form method="POST" action="{{ url_for('dashboard.set_link_hours') }}" class="border-t border-slate-100 pt-4">
+            <p class="text-xs font-semibold text-slate-600 mb-2">Operating Hours (optional)</p>
+            <div class="flex items-center space-x-2">
+                <input type="time" name="open_from" value="{{ current_user.link_open_from or '' }}"
+                    class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                <span class="text-slate-400 text-sm">to</span>
+                <input type="time" name="open_to" value="{{ current_user.link_open_to or '' }}"
+                    class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                <button type="submit" onclick="setButtonLoading(this)" class="px-3 py-2 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700">
+                    Save
+                </button>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Leave empty to keep link open 24/7. Outside these hours, customers see a "Store Closed" page.</p>
+        </form>
+    </div>
+</div>
+
+<!-- Recent Transactions -->
+<div class="mt-6 max-w-md bg-white rounded-2xl border border-slate-200 overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="font-semibold text-slate-800">Recent Transactions</h2>
+        <a href="{{ url_for('dashboard.transactions') }}" class="text-xs text-blue-600 hover:underline">View All →</a>
+    </div>
+    {% if recent_txs %}
+    <div class="divide-y divide-slate-100">
+        {% for tx in recent_txs %}
+        <div class="flex items-center justify-between px-5 py-3">
+            <div>
+                {% if tx.network == 'TOPUP' %}
+                <p class="text-sm font-semibold text-slate-700">💳 Wallet Top-Up</p>
+                {% else %}
+                <p class="text-sm font-semibold text-slate-700">{{ tx.network }} {{ tx.volume }} → {{ tx.recipient }}</p>
+                {% endif %}
+                <p class="text-xs text-slate-400 mt-0.5">{{ tx.created_at.strftime('%d %b %Y %H:%M') }}</p>
+            </div>
+            <div class="text-right">
+                <p class="text-sm font-bold {% if tx.network == 'TOPUP' %}text-green-600{% else %}text-slate-800{% endif %}">
+                    {% if tx.network == 'TOPUP' %}+{% endif %}GH₵{{ '%.2f'|format(tx.amount|float) }}
+                </p>
+                <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full
+                    {% if tx.status == 'completed' %}bg-green-100 text-green-600
+                    {% elif tx.status == 'failed' %}bg-red-100 text-red-600
+                    {% elif tx.status == 'on_hold' %}bg-yellow-100 text-yellow-700
+                    {% elif tx.status == 'processing' %}bg-blue-100 text-blue-600
+                    {% elif tx.status == 'pending' %}bg-amber-100 text-amber-600
+                    {% elif tx.status == 'awaiting_payment' %}bg-purple-100 text-purple-600
+                    {% else %}bg-slate-100 text-slate-500{% endif %}">
+                    {% if tx.status == 'awaiting_payment' %}Awaiting Payment{% elif tx.status == 'on_hold' %}On Hold{% else %}{{ tx.status }}{% endif %}
+                </span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-slate-400 text-sm text-center py-8">No transactions yet</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script>
+(function() {
+    var purchaseLink = document.getElementById('purchaseLink');
+    var qrDiv = document.getElementById('qrcode');
+    if (!purchaseLink || !qrDiv) return;
+
+    var url = purchaseLink.textContent.trim();
+    new QRCode(qrDiv, {
+        text: url,
+        width: 160,
+        height: 160,
+        colorDark: '#1e293b',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.M
+    });
+})();
+
+function downloadQR() {
+    var qrDiv = document.getElementById('qrcode');
+    var canvas = qrDiv ? qrDiv.querySelector('canvas') : null;
+    var img = qrDiv ? qrDiv.querySelector('img') : null;
+    var src = canvas ? canvas.toDataURL('image/png') : (img ? img.src : null);
+    if (!src) { alert('QR code not ready yet'); return; }
+    var a = document.createElement('a');
+    a.download = 'purchase-link-qr.png';
+    a.href = src;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+}
+</script>
+{% endblock %}

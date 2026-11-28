@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f1117">
+    <title>My dashboard | {{ storefront.name }}</title>
+    {% if storefront.logo_data %}<link rel="icon" type="{{ storefront.logo_mime }}" href="/storefront-assets/logo">{% endif %}
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { color-scheme: dark; --primary: {{ storefront.primary_color or '#0ea5e9' }}; --shop-sidebar: {{ storefront.sidebar_color or ('#ffffff' if storefront.theme_style == 'light' else '#11151e') }}; --shop-sidebar-text: {{ storefront.sidebar_text_color or ('#1e293b' if storefront.theme_style == 'light' else '#f1f5f9') }}; --shop-sidebar-brand: {{ storefront.sidebar_brand_color or ('#e8e1df' if storefront.theme_style == 'light' else '#1a202c') }}; --shop-sidebar-contact: {{ storefront.sidebar_contact_color or ('#f3e8df' if storefront.theme_style == 'light' else '#151923') }}; }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body { margin: 0; min-height: 100vh; background: #0f1117; color: #f1f5f9; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        a { color: inherit; }
+        .topbar { position: sticky; top: 0; z-index: 4; margin-left: 258px; border-bottom: 1px solid #252d3d; background: var(--shop-accent, #0a0d14ed); backdrop-filter: blur(14px); }
+        .nav { display: flex; width: calc(100% - 44px); min-height: 66px; align-items: center; justify-content: space-between; gap: 16px; margin: auto; }
+        .brand { display: flex; min-width: 0; align-items: center; gap: 10px; color: white; font-size: 14px; font-weight: 900; text-decoration: none; }
+        .brand-mark { display: grid; width: 39px; height: 39px; flex: 0 0 auto; place-items: center; overflow: hidden; border-radius: 13px; background: var(--primary); }
+        .brand-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .nav-links { display: none; }
+        .menu-button { display: inline-grid; width: 42px; height: 42px; place-items: center; border: 1px solid #30394a; border-radius: 11px; background: #181c27; color: white; cursor: pointer; font-size: 21px; }
+        .button { display: inline-flex; min-height: 39px; align-items: center; justify-content: center; padding: 0 13px; border: 0; border-radius: 10px; background: var(--primary); color: white; cursor: pointer; font: inherit; font-size: 10px; font-weight: 900; text-decoration: none; }
+        .button.secondary { border: 1px solid #30394a; background: #181c27; color: #cbd5e1; }
+        main { width: auto; margin: 0 28px 0 286px; padding: 30px 0 58px; }
+        .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 6; display: flex; width: 258px; flex-direction: column; border-right: 1px solid #252d3d; background: var(--shop-sidebar); transition: transform .2s ease; }
+        .sidebar-brand { display: flex; min-height: 76px; align-items: center; gap: 11px; padding: 0 18px; border-bottom: 1px solid #252d3d; background: var(--shop-sidebar-brand); color: var(--shop-sidebar-text); font-size: 14px; font-weight: 900; text-decoration: none; }
+        .sidebar-links { display: grid; flex: 1; min-height: 0; align-content: start; gap: 4px; overflow-y: auto; padding: 12px; }
+        .sidebar-links a { display: flex; min-height: 40px; align-items: center; padding: 0 12px; border-radius: 10px; color: #94a3b8; font-size: 12px; font-weight: 750; text-decoration: none; }
+        .sidebar-links a:hover, .sidebar-links a[aria-current="page"] { background: color-mix(in srgb, var(--primary) 14%, #11151e); color: var(--primary); }
+        .sidebar-overlay { position: fixed; inset: 0; z-index: 5; display: none; background: #02061780; }
+        body.dashboard-sidebar-collapsed .sidebar { transform: translateX(-100%); }
+        body.dashboard-sidebar-collapsed .topbar { margin-left: 0; }
+        body.dashboard-sidebar-collapsed main { margin-left: 28px; }
+        .sidebar-contact { display: grid; gap: 8px; margin-top: auto; padding: 14px; border-top: 1px solid #252d3d; background: var(--shop-sidebar-contact); }
+        .sidebar-contact a { display: flex; min-height: 38px; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid #ffffff20; border-radius: 10px; color: var(--shop-sidebar-text); font-size: 11px; font-weight: 800; text-decoration: none; }
+        .sidebar-contact a:hover { border-color: var(--primary); color: var(--primary); }
+        .menu-button:focus-visible, .sidebar-links a:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+        .heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+        .eyebrow { color: var(--primary); font-size: 10px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase; }
+        h1 { margin: 7px 0 4px; color: white; font-size: clamp(29px, 5vw, 39px); font-weight: 950; letter-spacing: -.055em; }
+        .subtitle { margin: 0; color: #64748b; font-size: 12px; }
+        .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .flash { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #1e5270; border-radius: 12px; background: #102b3b; color: #bae6fd; font-size: 12px; }
+        .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .stat { position: relative; overflow: hidden; padding: 17px; border: 1px solid #252d3d; border-radius: 17px; background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 8%, #181c27), #181c27 65%); transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+        .stat::after { position: absolute; top: -38px; right: -32px; width: 112px; height: 112px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 14%, transparent); content: ""; filter: blur(2px); }
+        .stat > * { position: relative; z-index: 1; }
+        .stat:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--primary) 45%, #252d3d); box-shadow: 0 14px 30px #02061730; }
+        .stat-label { color: #64748b; font-size: 9px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+        .stat-value { display: block; margin-top: 8px; color: white; font-size: 25px; font-weight: 950; }
+        .layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); gap: 15px; margin-top: 16px; }
+        .column { display: grid; align-content: start; gap: 15px; min-width: 0; }
+        .panel { scroll-margin-top: 88px; padding: clamp(18px, 3vw, 23px); border: 1px solid #252d3d; border-radius: 18px; background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 4%, #181c27), #181c27 55%); transition: border-color .18s ease, box-shadow .18s ease; }
+        .panel:hover { border-color: color-mix(in srgb, var(--primary) 24%, #252d3d); box-shadow: 0 16px 38px #02061724; }
+        .panel-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+        h2 { margin: 0; color: white; font-size: 15px; font-weight: 900; }
+        .note { margin: 5px 0 0; color: #64748b; font-size: 10px; line-height: 1.6; }
+        .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 11px; }
+        label { display: block; margin-top: 13px; color: #94a3b8; font-size: 9px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+        input { display: block; width: 100%; min-height: 42px; margin-top: 7px; padding: 9px 11px; border: 1px solid #30394a; border-radius: 10px; background: #0f1117; color: #f1f5f9; font: inherit; font-size: 12px; }
+        input[type="hidden"] { display: none; }
+        .form-button { margin-top: 14px; }
+        .share-box { display: flex; align-items: center; gap: 9px; margin-top: 13px; padding: 11px; border: 1px solid #30394a; border-radius: 12px; background: #11151e; }
+        .share-link { min-width: 0; flex: 1; overflow: hidden; color: var(--primary); font-family: ui-monospace, monospace; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+        .copy-button { min-height: 32px; padding: 0 10px; border: 1px solid #30394a; border-radius: 9px; background: #222938; color: white; cursor: pointer; font-size: 9px; font-weight: 900; }
+        .alert { padding: 14px; border: 1px solid #713f12; border-radius: 12px; background: #2a2117; color: #fcd9a5; font-size: 12px; line-height: 1.6; }
+        .item { padding: 12px 0; border-top: 1px solid #252d3d; }
+        .item:first-child { border-top: 0; }
+        .order-top { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+        .order-title { color: white; font-size: 12px; font-weight: 900; }
+        .order-ref { display: block; margin-top: 4px; color: #64748b; font-family: ui-monospace, monospace; font-size: 9px; }
+        .order-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 10px; color: #94a3b8; font-size: 10px; }
+        .order-meta a { color: var(--primary); font-weight: 850; text-decoration: none; }
+        .tag { display: inline-flex; padding: 5px 8px; border: 1px solid #30394a; border-radius: 8px; color: #cbd5e1; font-size: 8px; font-weight: 900; text-transform: uppercase; }
+        .tag.completed, .tag.active { border-color: #14532d; background: #102319; color: #86efac; }
+        .tag.pending, .tag.processing, .tag.on_hold { border-color: #713f12; background: #2a2117; color: #fcd34d; }
+        .tag.failed, .tag.rejected { border-color: #71333b; background: #311a20; color: #fda4af; }
+        .price-row { display: grid; grid-template-columns: minmax(0, 1fr) 108px; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid #252d3d; }
+        .price-row:first-child { border-top: 0; }
+        .price-label { color: #e2e8f0; font-size: 11px; font-weight: 850; }
+        .price-min { display: block; margin-top: 4px; color: #64748b; font-size: 9px; }
+        .price-row input { margin-top: 0; }
+        .empty { color: #64748b; font-size: 11px; }
+        .timeline { margin: 14px 0 0; padding: 0; list-style: none; }
+        .logout-form { display: inline; }
+        .button, .copy-button { transition: transform .16s ease, filter .16s ease, border-color .16s ease; }
+        .button:hover, .copy-button:hover { transform: translateY(-1px); filter: brightness(1.08); }
+        main > .heading { padding: 20px 22px; border: 1px solid color-mix(in srgb, var(--primary) 22%, #252d3d); border-radius: 20px; background: linear-gradient(115deg, color-mix(in srgb, var(--primary) 12%, #181c27), #181c27 60%); animation: dashboard-enter .4s ease both; }
+        .layout[data-page]:not([data-page="overview"]) { grid-template-columns: 1fr; }
+        .layout[data-page]:not([data-page="overview"]) .column:nth-child(2),
+        .layout[data-page="prices"] .column:first-child,
+        .layout[data-page="profile"] .column:nth-child(2) { display: none; }
+        .layout[data-page="prices"]:not([data-page="overview"]) .column:nth-child(2) { display: grid; }
+        @media (max-width: 780px) { .sidebar { transform: translateX(-100%); } .sidebar.sidebar-open { transform: translateX(0); } .sidebar-overlay.sidebar-open { display: block; } .topbar { margin-left: 0; } body.dashboard-sidebar-collapsed main { margin-left: 18px; } main { margin: 0 18px; padding-top: 24px; } .brand-text { max-width: 30vw; } .layout { grid-template-columns: 1fr; } }
+        @media (max-width: 560px) { main { padding-top: 24px; } .heading { align-items: start; flex-direction: column; } .stats { grid-template-columns: 1fr 1fr; } .stats .stat:last-child { grid-column: 1 / -1; } .profile-grid { grid-template-columns: 1fr; } }
+        body[data-shop-style="light"] { color-scheme: light; color: #1e293b; }
+        body[data-shop-style="light"] .sidebar { border-color: #e2e8f0; }
+        body[data-shop-style="light"] .sidebar-brand { border-color: #e2e8f0; color: #1e293b; }
+        body[data-shop-style="light"] .sidebar-links a { color: #475569; }
+        body[data-shop-style="light"] .sidebar-links a:hover, body[data-shop-style="light"] .sidebar-links a[aria-current="page"] { background: color-mix(in srgb, var(--primary) 10%, white); color: var(--primary); }
+        body[data-shop-style="light"] .panel, body[data-shop-style="light"] .stat { border-color: #e2e8f0; background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 3%, #fff), #fff 60%); }
+        body[data-shop-style="light"] main > .heading { border-color: color-mix(in srgb, var(--primary) 20%, #e2e8f0); background: linear-gradient(115deg, color-mix(in srgb, var(--primary) 7%, #fff), #fff 65%); }
+        body[data-shop-style="light"] .stat:hover, body[data-shop-style="light"] .panel:hover { box-shadow: 0 14px 30px #0f172a12; }
+        body[data-shop-style="light"] h1, body[data-shop-style="light"] h2, body[data-shop-style="light"] .order-title, body[data-shop-style="light"] .price-label, body[data-shop-style="light"] .stat-value { color: #1e293b; }
+        body[data-shop-style="light"] .item, body[data-shop-style="light"] .price-row { border-color: #e2e8f0; }
+        body[data-shop-style="light"] input:not([type="hidden"]), body[data-shop-style="light"] textarea, body[data-shop-style="light"] select { border-color: #cbd5e1; background: #fff; color: #1e293b; }
+        body[data-shop-style="light"] .button.secondary { border-color: #cbd5e1; background: #f1f5f9; color: #334155; }
+        @keyframes dashboard-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+        {% include 'public/storefront_theme_overrides.html' %}
+        {% include 'public/_storefront_delivery_style.html' %}
+    </style>
+    {% include 'public/rounded_rectangles.html' %}
+</head>
+<body data-shop-style="{{ storefront.theme_style or 'dark' }}" data-dashboard-design="{{ storefront.dashboard_design or 'aurora' }}">
+<header class="topbar">
+    <nav class="nav">
+        <button class="menu-button" type="button" aria-label="Toggle dashboard sidebar" aria-controls="dashboardSidebar" aria-expanded="false" onclick="toggleDashboardMenu()">☰</button>
+        <a class="brand" href="/"><span class="brand-text">{{ storefront.name }}</span></a>
+        <div class="actions"><a class="button secondary" href="/">View shop</a><form class="logout-form" method="post" action="/logout"><input type="hidden" name="form_token" value="{{ form_token }}"><button class="button" type="submit">Log out</button></form></div>
+    </nav>
+</header>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleDashboardMenu(false)"></div>
+<aside class="sidebar" id="dashboardSidebar" aria-label="Agent dashboard">
+    <a class="sidebar-brand" href="/"><span class="brand-mark">{% if storefront.logo_data %}<img class="brand-image" src="/storefront-assets/logo" alt="">{% else %}{{ storefront.name[:1]|upper }}{% endif %}</span>{{ storefront.name }}</a>
+    <nav class="sidebar-links">
+        {% for label, href, key in [
+            ('Dashboard', '/dashboard', 'overview'), ('Track Order', '/dashboard/track-order', 'track'),
+            ('Transactions', '/dashboard/transactions', 'transactions'), ('Wallet', '/dashboard/wallet', 'wallet'),
+            ('Top Up', '/dashboard/topup', 'topup'), ('Withdraw', '/dashboard/withdraw', 'withdraw'),
+            ('My Prices', '/dashboard/prices', 'prices'), ('My Orders', '/dashboard/orders', 'orders'),
+            ('Bulk Order', '/dashboard/bulk-order', 'bulk'), ('Leaderboard', '/dashboard/leaderboard', 'leaderboard'),
+            ('Support', '/dashboard/support', 'support'), ('Claim Promo', '/dashboard/claim-promo', 'promo'),
+            ('Earnings', '/dashboard/earnings', 'earnings'), ('Profile', '/dashboard/profile', 'profile')
+        ] %}
+        <a href="{{ href }}" {% if page == key %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+    {% if storefront.contact_email or storefront.whatsapp_number %}
+    <div class="sidebar-contact" aria-label="Shop contact channels">
+        {% if storefront.contact_email %}<a href="mailto:{{ storefront.contact_email }}"><span aria-hidden="true">✉</span>Email shop</a>{% endif %}
+        {% if storefront.whatsapp_number %}<a href="https://wa.me/{{ storefront.whatsapp_number }}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">◉</span>WhatsApp shop</a>{% endif %}
+    </div>
+    {% endif %}
+</aside>
+<main id="overview">
+    <div class="heading"><div><span class="eyebrow">Agent workspace</span><h1>{% if page == 'overview' %}Dashboard, {{ agent.display_name }}{% else %}{{ page|title }}{% endif %}</h1><p class="subtitle">Manage your customer prices and recent shop orders.</p></div><div class="actions"><a class="button" href="/buy/{{ agent.path_slug }}">Open my storefront</a></div></div>
+    {% for category, message in get_flashed_messages(with_categories=true) %}<div class="flash" role="status">{{ message }}</div>{% endfor %}
+    {% if page == 'overview' %}
+    {% include 'public/_storefront_dashboard_tracker.html' %}
+    <section class="stats" aria-label="Agent dashboard overview">
+        <article class="stat"><span class="stat-label">Total orders</span><strong class="stat-value">{{ order_total }}</strong></article>
+        <article class="stat"><span class="stat-label">Available bundles</span><strong class="stat-value">{{ bundles|length }}</strong></article>
+        <article class="stat"><span class="stat-label">Prepaid wallet</span><strong class="stat-value">GH₵{{ '%.2f'|format(wallet.prepaid_balance if wallet else 0) }}</strong></article>
+        <article class="stat"><span class="stat-label">Earnings wallet</span><strong class="stat-value">GH₵{{ '%.2f'|format(wallet.earnings_balance if wallet else 0) }}</strong></article>
+        <article class="stat"><span class="stat-label">Membership</span><strong class="stat-value" style="font-size:19px">{{ agent.status|title }}</strong></article>
+    </section>
+    {% endif %}
+    <div class="layout" data-page="{{ page }}">
+        <div class="column">
+            {% if page == 'overview' and agent.status == 'pending' %}
+            <section class="panel"><div class="alert">Your shop account is waiting for owner approval. Your storefront and pricing become available after approval.</div></section>
+            {% elif page == 'overview' and agent.status == 'rejected' %}
+            <section class="panel"><div class="alert">Your membership was not approved{% if agent.review_reason %}: {{ agent.review_reason }}{% endif %}</div></section>
+            {% elif page in ('overview', 'orders', 'transactions') and agent.status == 'active' %}
+            <section class="panel" id="orders">
+                <div class="panel-head"><div><h2>Recent orders</h2><p class="note">Your latest customer purchases and delivery progress.</p></div>{% if page == 'overview' %}<a class="button secondary" href="/dashboard/orders">My Orders</a>{% endif %}</div>
+                {% if orders %}
+                    {% for order in (orders[:6] if page == 'overview' else orders) %}
+                    <article class="item">
+                        <div class="order-top"><div><div class="order-title">{{ order.network }} · {{ order.volume }}</div><span class="order-ref">{{ order.reference }}</span></div><span class="tag {{ order.status }}">{{ order.status|replace('_', ' ')|title }}</span></div>
+                        <div class="order-meta"><span>To {{ order.recipient }}</span><strong>GH₵{{ '%.2f'|format(order.amount) }}</strong></div>
+                        <div class="order-meta"><span>Payment {{ order.payment_status|replace('_', ' ')|title }}</span><a href="/orders/{{ order.reference }}">Order details →</a></div>
+                    </article>
+                    {% endfor %}
+                {% else %}<p class="empty">Your customer orders will appear here.</p>{% endif %}
+            </section>
+            {% endif %}
+            {% if page == 'track' and agent.status == 'active' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Track an order</h2><p class="note">Look up an order placed through your shop account.</p></div></div>
+                <form method="get" action="/dashboard/track-order">
+                    <label>Order reference<input name="reference" required maxlength="40" value="{{ request.args.get('reference', '') }}" placeholder="SFO..."></label>
+                    <button class="button form-button" type="submit">Find order</button>
+                </form>
+                {% if request.args.get('reference') %}
+                    {% if tracked_order %}
+                    <article class="item"><div class="order-top"><strong>{{ tracked_order.network }} · {{ tracked_order.volume }}</strong><span class="tag {{ tracked_order.status }}">{{ tracked_order.status|replace('_', ' ')|title }}</span></div><div class="order-meta"><span>{{ tracked_order.reference }} · {{ tracked_order.recipient }}</span><a href="/orders/{{ tracked_order.reference }}">Order details</a></div>
+                        <ol class="timeline">{% for event in tracked_events %}<li class="item"><div class="order-top"><strong>{{ event.status|replace('_', ' ')|title }}</strong><span>{{ event.created_at.strftime('%Y-%m-%d %H:%M') }}</span></div><p class="note">{{ event.message }}</p></li>{% else %}<li class="note">No status updates have been recorded yet.</li>{% endfor %}</ol>
+                    </article>
+                    {% else %}<p class="empty">No order with that reference belongs to your shop account.</p>{% endif %}
+                {% endif %}
+            </section>
+            {% endif %}
+            {% if page == 'wallet' and agent.status == 'active' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Wallet balances</h2><p class="note">Prepaid funds pay for bulk data orders from the shop catalog. Earnings from completed customer sales are held separately for withdrawal.</p></div></div>
+                <div class="stats"><article class="stat"><span class="stat-label">Prepaid</span><strong class="stat-value">GH₵{{ '%.2f'|format(wallet.prepaid_balance if wallet else 0) }}</strong></article><article class="stat"><span class="stat-label">Withdrawable earnings</span><strong class="stat-value">GH₵{{ '%.2f'|format(wallet.earnings_balance if wallet else 0) }}</strong></article></div>
+                <div class="actions" style="margin-top:14px"><a class="button" href="/dashboard/topup">Top up prepaid</a><a class="button secondary" href="/dashboard/withdraw">Withdraw earnings</a></div>
+            </section>
+            <section class="panel">
+                <div class="panel-head"><div><h2>Wallet activity</h2><p class="note">Top-ups, order charges, sales earnings, and payout activity.</p></div></div>
+                {% for entry in wallet_entries %}
+                <article class="item"><div class="order-top"><strong>{{ entry.entry_type|replace('_', ' ')|title }}</strong><span>GH₵{{ '%.2f'|format(entry.amount) }}</span></div><div class="order-meta"><span>{{ entry.source_reference }}</span><span>{{ entry.created_at.strftime('%Y-%m-%d %H:%M') }}</span></div></article>
+                {% else %}<p class="empty">No wallet activity yet.</p>{% endfor %}
+            </section>
+            {% endif %}
+            {% if page == 'topup' and agent.status == 'active' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Top up prepaid wallet</h2><p class="note">Pay by card or Mobile Money through Paystack. Only verified payments are credited.</p></div></div>
+                <form id="agentTopupForm">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <label>Amount to add<input name="amount" type="number" step="0.01" min="1" required></label>
+                    <label>Payment method<select name="method" required><option value="card">Card</option><option value="momo">Mobile Money</option></select></label>
+                    <label id="topupPayerField" hidden>Mobile Money number<input name="payer" type="tel" inputmode="numeric" placeholder="0241234567"></label>
+                    <button class="button form-button" type="submit">Continue to payment</button>
+                    <p class="note" id="topupMessage" role="status"></p>
+                </form>
+                <h2 style="margin-top:22px">Recent top-ups</h2>
+                {% for topup in topups %}<article class="item"><div class="order-top"><strong>GH₵{{ '%.2f'|format(topup.amount) }}</strong><span class="tag {{ topup.status }}">{{ topup.status|replace('_', ' ')|title }}</span></div><div class="order-meta"><span>{{ topup.reference }}</span><span>{{ topup.created_at.strftime('%Y-%m-%d %H:%M') }}</span></div></article>{% else %}<p class="empty">No top-ups yet.</p>{% endfor %}
+            </section>
+            <script>
+            (function() {
+                var form = document.getElementById('agentTopupForm');
+                var method = form.elements.method;
+                var payerField = document.getElementById('topupPayerField');
+                var message = document.getElementById('topupMessage');
+                function updateMethod() { payerField.hidden = method.value !== 'momo'; }
+                method.addEventListener('change', updateMethod);
+                updateMethod();
+                form.addEventListener('submit', async function(event) {
+                    event.preventDefault();
+                    var token = form.elements.form_token.value;
+                    var send = async function(url, body) {
+                        var response = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+                        var data = await response.json();
+                        if (!response.ok) throw new Error(data.error || 'Could not start payment.');
+                        return data;
+                    };
+                    try {
+                        message.textContent = 'Preparing payment...';
+                        var topup = await send('/dashboard/topup/init', {form_token: token, amount: form.elements.amount.value});
+                        if (method.value === 'card') {
+                            var card = await send('/dashboard/topup/card/' + encodeURIComponent(topup.reference), {form_token: token});
+                            window.location.assign(card.authorization_url);
+                            return;
+                        }
+                        var charge = await send('/dashboard/topup/momo/' + encodeURIComponent(topup.reference), {form_token: token, payer: form.elements.payer.value});
+                        message.textContent = charge.display_text || 'Approve the payment request on your phone.';
+                        for (var attempt = 0; attempt < 20; attempt++) {
+                            await new Promise(function(resolve) { setTimeout(resolve, 3000); });
+                            var response = await fetch('/dashboard/topup/status/' + encodeURIComponent(topup.reference));
+                            var status = await response.json();
+                            if (status.status === 'success') { window.location.reload(); return; }
+                            if (status.status === 'failed' || status.status === 'error') throw new Error(status.message || 'Payment was not confirmed.');
+                        }
+                        message.textContent = 'Payment is still pending. You can check the wallet again shortly.';
+                    } catch (error) {
+                        message.textContent = error.message;
+                    }
+                });
+            })();
+            </script>
+            {% endif %}
+            {% if page == 'withdraw' and agent.status == 'active' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Withdraw earnings</h2><p class="note">Requests are routed to the payout handler selected by your shop owner.</p></div></div>
+                <p class="balance">Available GH₵{{ '%.2f'|format(wallet.earnings_balance if wallet else 0) }}</p>
+                <form method="post" action="/dashboard/withdraw">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <label>Amount<input name="amount" type="number" step="0.01" min="0.01" max="{{ '%.2f'|format(wallet.earnings_balance if wallet else 0) }}" required></label>
+                    <label>MoMo number<input name="momo_number" type="tel" inputmode="numeric" maxlength="15" required></label>
+                    <label>Network<select name="momo_network" required><option value="">Select network</option><option value="MTN">MTN</option><option value="AT">AT</option><option value="TEL">Telecel</option></select></label>
+                    <button class="button form-button" type="submit">Request withdrawal</button>
+                </form>
+                {% for payout in agent_payouts %}<article class="item"><div class="order-top"><strong>GH₵{{ '%.2f'|format(payout.amount) }}</strong><span class="tag {{ payout.status }}">{{ payout.status|title }}</span></div><div class="order-meta"><span>{{ payout.reference }} · {{ payout.momo_network }} {{ payout.momo_number }}</span><span>{{ payout.handler|title }} review</span></div>{% if payout.payment_reference %}<div class="note">Payment reference: {{ payout.payment_reference }}</div>{% endif %}{% if payout.review_note %}<div class="note">{{ payout.review_note }}</div>{% endif %}</article>{% else %}<p class="empty">No withdrawal requests yet.</p>{% endfor %}
+            </section>
+            {% endif %}
+            {% if page == 'bulk' and agent.status == 'active' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Bulk order</h2><p class="note">Place up to 50 direct data orders using your prepaid balance. Each order is charged at the current BDOZ catalog cost.</p></div></div>
+                <p class="balance">Prepaid GH₵{{ '%.2f'|format(wallet.prepaid_balance if wallet else 0) }}</p>
+                {% if available_bundles %}
+                <form method="post" action="/dashboard/bulk-order">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <label>Bundle<select name="bundle" required><option value="">Select bundle</option>{% for bundle in available_bundles if bundle.selected %}<option value="{{ bundle.network }}|{{ bundle.volume }}">{{ bundle.network }} · {{ bundle.volume }} — GH₵{{ '%.2f'|format(bundle.cost) }}</option>{% endfor %}</select></label>
+                    <label>Recipient numbers<textarea name="numbers" required placeholder="One number per line (up to 50)"></textarea></label>
+                    <button class="button form-button" type="submit">Place bulk order</button>
+                </form>
+                {% else %}<p class="empty">The shop owner has not added any bundles yet.</p>{% endif %}
+            </section>
+            {% endif %}
+            {% if page == 'leaderboard' and agent.status == 'active' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Shop leaderboard</h2><p class="note">Ranked by completed customer-sale earnings.</p></div></div>
+                {% for row in leaderboard %}<article class="item"><div class="order-top"><strong>#{{ loop.index }} · {{ row.display_name }}{% if row.id == agent.id %} (You){% endif %}</strong><span>GH₵{{ '%.2f'|format(row.earnings) }}</span></div></article>{% else %}<p class="empty">No completed sales yet.</p>{% endfor %}
+            </section>
+            {% endif %}
+            {% if page in ('earnings', 'transactions') and agent.status == 'active' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>{% if page == 'earnings' %}Earnings history{% else %}Transactions{% endif %}</h2><p class="note">Completed customer orders credit only the agent margin to this wallet.</p></div></div>
+                {% for entry in wallet_entries if entry.balance_type == 'earnings' %}<article class="item"><div class="order-top"><strong>{{ entry.entry_type|replace('_', ' ')|title }}</strong><span>GH₵{{ '%.2f'|format(entry.amount) }}</span></div><div class="order-meta"><span>{{ entry.source_reference }}</span><span>{{ entry.created_at.strftime('%Y-%m-%d %H:%M') }}</span></div></article>{% else %}<p class="empty">No earnings activity yet.</p>{% endfor %}
+            </section>
+            {% endif %}
+            {% if page in ('support', 'promo') and agent.status == 'active' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>{% if page == 'support' %}Shop support{% else %}Claim a shop promotion{% endif %}</h2><p class="note">{% if page == 'support' %}Contact your shop owner about orders or account access.{% else %}Promotions made available by your shop owner will appear here.{% endif %}</p></div></div>
+                {% if page == 'support' %}
+                <form method="post" action="/dashboard/support">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <label>Subject<input name="subject" maxlength="160" required></label>
+                    <label>Message<textarea name="message" rows="4" maxlength="5000" required></textarea></label>
+                    <button class="button form-button" type="submit">Send to shop owner</button>
+                </form>
+                {% for ticket in support_tickets %}<article class="item"><div class="order-top"><strong>{{ ticket.subject }}</strong><span class="tag {{ ticket.status }}">{{ ticket.status|title }}</span></div><p class="note">{{ ticket.message }}</p>{% if ticket.owner_response %}<p class="note"><strong>Owner response:</strong> {{ ticket.owner_response }}</p>{% endif %}<div class="order-meta"><span>Updated {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M') }}</span></div></article>{% else %}<p class="empty">No support tickets yet.</p>{% endfor %}
+                {% else %}
+                <p class="note">Enter a promo code generated by your shop owner. A successful claim delivers the listed bundle to your recipient phone.</p>
+                <form method="post" action="/promo/claim">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <label>Promo code<input name="code" maxlength="32" required autocomplete="off" placeholder="Enter your promo code"></label>
+                    <label>Recipient phone number<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" value="{{ agent.phone or '' }}" required placeholder="0241234567"></label>
+                    <button class="button form-button" type="submit">Claim data bundle</button>
+                </form>
+                {% if available_promos %}<p class="note" style="margin-top:14px">{{ available_promos|length }} promo bundle offer(s) are currently available. Ask the owner for a code.</p>{% else %}<p class="empty">No promo bundle codes are available right now.</p>{% endif %}
+                {% endif %}
+            </section>
+            {% endif %}
+            {% if page == 'overview' and announcements %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Shop announcements</h2><p class="note">Updates from your shop owner.</p></div></div>
+                {% for announcement in announcements %}<article class="item"><strong>{{ announcement.title }}</strong><p class="note">{{ announcement.body }}</p><span class="note">{{ announcement.created_at.strftime('%Y-%m-%d %H:%M') }}</span></article>{% endfor %}
+            </section>
+            {% endif %}
+            {% if page in ('overview', 'profile') %}
+            <section class="panel" id="profile">
+                <div class="panel-head"><div><h2>Profile settings</h2><p class="note">Update the name and contact details shown to your customers.</p></div></div>
+                <form method="post" action="/dashboard/profile">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <div class="profile-grid">
+                        <label>Display name<input name="display_name" required maxlength="120" value="{{ agent.display_name }}"></label>
+                        <label>Phone number<input name="phone" maxlength="30" value="{{ agent.phone or '' }}" placeholder="Optional"></label>
+                    </div>
+                    <label>My landing page design<select name="landing_design"><option value="classic" {% if agent.landing_design == 'classic' %}selected{% endif %}>Classic cards</option><option value="aurora" {% if agent.landing_design == 'aurora' %}selected{% endif %}>Aurora glow</option><option value="minimal" {% if agent.landing_design == 'minimal' %}selected{% endif %}>Minimal clean</option></select></label>
+                    <button class="button form-button" type="submit">Save profile</button>
+                </form>
+                {% if agent.status == 'active' %}
+                <div class="share-box"><span class="share-link" id="publicLink">{{ request.url_root.rstrip('/') }}/buy/{{ agent.path_slug }}</span><button class="copy-button" type="button" onclick="navigator.clipboard.writeText(document.getElementById('publicLink').textContent);this.textContent='Copied';setTimeout(()=>this.textContent='Copy link',1600)">Copy link</button></div>
+                {% endif %}
+            </section>
+            {% endif %}
+        </div>
+        <div class="column">
+            {% if page in ('overview', 'prices') and agent.status == 'active' %}
+            <section class="panel" id="prices">
+                <div class="panel-head"><div><h2>Customer prices</h2><p class="note">Set the amount customers pay. The owner-set agent price is your minimum.</p></div></div>
+                <form method="post" action="/prices">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    {% for bundle in bundles %}
+                    <label class="price-row">
+                        <span><span class="price-label">{{ bundle.network }} · {{ bundle.volume }}</span><small class="price-min">Cost Price GH₵{{ '%.2f'|format(bundle.agent_price) }}</small></span>
+                        <input type="number" name="price_{{ bundle.id }}" step="0.01" min="{{ '%.2f'|format(bundle.agent_price) }}" value="{{ '%.2f'|format(bundle.price) }}" placeholder="Customer price" required>
+                        {% if bundle.agent_price < bundle.cost %}<small class="price-min">Ask the shop owner to update the agent price before selling this bundle.</small>{% endif %}
+                    </label>
+                    {% endfor %}
+                    {% if bundles %}<button class="button form-button" type="submit">Save customer prices</button>{% else %}<p class="empty">No bundles are available in this shop catalog yet.</p>{% endif %}
+                </form>
+            </section>
+            {% endif %}
+            {% if page == 'overview' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Storefront checklist</h2><p class="note">Quick steps to keep your shop ready.</p></div></div>
+                <article class="item"><div class="order-title">Keep your profile current</div><span class="note">Customers see your display name and contact details.</span></article>
+                <article class="item"><div class="order-title">Review bundle prices</div><span class="note">Check your customer prices before sharing the shop link.</span></article>
+                <article class="item"><div class="order-title">Share your shop</div><span class="note">Customers can order directly from your storefront.</span></article>
+            </section>
+            {% endif %}
+        </div>
+    </div>
+</main>
+<script>
+function toggleDashboardMenu(forceOpen) {
+    const sidebar = document.getElementById('dashboardSidebar');
+    const overlay = document.getElementById('sidebarOverlay');
+    const button = document.querySelector('.menu-button');
+    const mobile = window.matchMedia('(max-width: 780px)').matches;
+    const currentlyOpen = mobile
+        ? sidebar.classList.contains('sidebar-open')
+        : !document.body.classList.contains('dashboard-sidebar-collapsed');
+    const open = typeof forceOpen === 'boolean' ? forceOpen : !currentlyOpen;
+    sidebar.classList.toggle('sidebar-open', mobile && open);
+    document.body.classList.toggle('dashboard-sidebar-collapsed', !mobile && !open);
+    overlay.classList.toggle('sidebar-open', mobile && open);
+    button.setAttribute('aria-expanded', String(open));
+    button.setAttribute('aria-label', open ? 'Hide dashboard sidebar' : 'Show dashboard sidebar');
+}
+toggleDashboardMenu(!window.matchMedia('(max-width: 780px)').matches);
+window.matchMedia('(max-width: 780px)').addEventListener('change', function(event) {
+    toggleDashboardMenu(!event.matches);
+});
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') toggleDashboardMenu(false);
+});
+</script>
+</body>
+</html>

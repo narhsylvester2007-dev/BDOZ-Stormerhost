@@ -1,0 +1,59 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}PMU Orders{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-4">PMU purchases</h1>
+<p class="text-sm text-slate-600 mb-4">Check the provider independently before changing a status or retrying. Retry submits a paid, failed order again without charging the customer. Refunds must be completed externally before recording them here. Showing the latest 100 purchases.</p>
+<div class="grid gap-4">
+{% for purchase in purchases %}
+{% set tx = purchase.transaction %}
+<article id="pmu-order-{{ tx.id }}" class="bg-white rounded-xl border border-slate-200 p-4">
+    <p class="font-bold break-all">{{ tx.reference }} · {{ purchase.member_id }}</p>
+    <p class="text-sm mt-2">{{ tx.network }} {{ tx.volume }} · {{ tx.recipient }} · Paid total GH₵{{ '%.2f'|format(purchase.charge_pesewas / 100) }}</p>
+    <p class="text-sm mt-1">Payment: {{ purchase.payment_state }} · Delivery: {{ tx.status }} · Provider: {{ tx.provider or '—' }} · Provider reference: {{ tx.datawax_order or '—' }}</p>
+    {% if purchase.refund_reference %}<p class="text-sm">External refund reference: {{ purchase.refund_reference }}</p>{% endif %}
+    {% if purchase.payment_state == 'paid' and tx.status == 'on_hold' and not tx.datawax_order %}
+    <form method="post" class="flex flex-wrap gap-2 mt-3">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <input type="hidden" name="purchase_id" value="{{ purchase.id }}">
+        <input name="reference" required maxlength="100" placeholder="Provider confirmation or refund reference" class="border rounded-lg px-3 py-2 text-sm" aria-label="Provider confirmation or external refund reference">
+        <button name="action" value="accepted" class="bg-blue-600 text-white rounded-lg px-3 py-2 text-sm">Confirm provider accepted</button>
+        <button name="action" value="rejected" class="bg-amber-700 text-white rounded-lg px-3 py-2 text-sm">Confirm provider rejected</button>
+    </form>
+    {% endif %}
+    {% if purchase.payment_state == 'paid' and tx.status == 'failed' %}
+    <form method="post" class="flex flex-wrap gap-2 mt-3" onsubmit="return confirm('Has this refund already been completed externally? This action does not send money.');">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <input type="hidden" name="purchase_id" value="{{ purchase.id }}">
+        <input type="hidden" name="confirmed" value="yes">
+        <button name="action" value="refunded" class="bg-green-700 text-white rounded-lg px-3 py-2 text-sm">Record completed external refund</button>
+    </form>
+    {% endif %}
+    {% if purchase.payment_state == 'paid' and tx.status == 'failed' and not purchase.refund_reference %}
+    <form method="post" class="flex flex-wrap gap-2 mt-3" onsubmit="return confirm('Retry this paid order only if the provider confirmed the previous delivery failed. Continue?');">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <input type="hidden" name="purchase_id" value="{{ purchase.id }}">
+        <input name="reference" required maxlength="100" placeholder="Provider failure confirmation" class="border rounded-lg px-3 py-2 text-sm" aria-label="Provider failure confirmation">
+        <label class="text-sm"><input type="checkbox" name="confirmed" value="yes" required> Provider confirmed previous delivery failed</label>
+        <button name="action" value="retry" class="bg-blue-600 text-white rounded-lg px-3 py-2 text-sm">Retry paid order</button>
+    </form>
+    {% endif %}
+    {% if purchase.payment_state == 'paid' and tx.status in ('pending', 'processing', 'on_hold') and tx.datawax_order %}
+    <form method="post" class="flex flex-wrap gap-2 mt-3">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <input type="hidden" name="purchase_id" value="{{ purchase.id }}">
+        <select name="status" required class="border rounded-lg px-3 py-2 text-sm" aria-label="Delivery status">
+            <option value="">Select status</option>
+            <option value="pending">Pending</option><option value="processing">Processing</option>
+            <option value="on_hold">On hold</option><option value="completed">Completed</option><option value="failed">Failed</option>
+        </select>
+        <button name="action" value="set_status" class="bg-purple-700 text-white rounded-lg px-3 py-2 text-sm">Record status</button>
+    </form>
+    {% elif tx.status in ('pending', 'processing', 'on_hold') %}
+    <p class="text-sm mt-3">Status changes require a paid purchase and confirmed provider reference. Reconcile an uncertain submission first.</p>
+    {% endif %}
+</article>
+{% else %}
+<p>No PMU purchases yet.</p>
+{% endfor %}
+</div>
+{% endblock %}

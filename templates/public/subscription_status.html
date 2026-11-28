@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}Order Status — {{ order.service_name }}{% endblock %}
+{% block content %}
+<div class="min-h-screen flex items-center justify-center px-4 py-12">
+    <div class="max-w-md w-full">
+        <div class="glass-card rounded-2xl p-8 text-center">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="Best Data Offer Zone" class="h-10 w-auto mx-auto mb-6">
+
+            <div id="statusIcon" class="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl
+                {% if order.status == 'completed' %}bg-green-100
+                {% elif order.status == 'failed' %}bg-red-100
+                {% elif order.status in ('processing', 'pending') %}bg-blue-100
+                {% else %}bg-amber-100{% endif %}">
+                {% if order.status == 'completed' %}✅
+                {% elif order.status == 'failed' %}❌
+                {% elif order.status in ('processing', 'pending') %}⏳
+                {% else %}💳{% endif %}
+            </div>
+
+            <h1 class="text-xl font-bold mb-1" id="statusTitle">
+                {% if order.status == 'completed' %}Order Delivered!
+                {% elif order.status == 'failed' %}Order Failed
+                {% elif order.status in ('processing', 'pending') %}Processing…
+                {% else %}Awaiting Payment{% endif %}
+            </h1>
+
+            <p class="text-slate-500 text-sm mb-6" id="statusMsg">
+                {% if order.status == 'completed' %}
+                    Your {{ order.service_name }} subscription has been activated.
+                {% elif order.status == 'failed' %}
+                    Something went wrong. Please contact support with your reference.
+                {% elif order.status in ('processing', 'pending') %}
+                    Your {{ order.service_name }} order is being processed. This usually takes a few minutes.
+                {% else %}
+                    Complete your payment to activate the subscription.
+                {% endif %}
+            </p>
+
+            <div class="bg-slate-50 rounded-xl p-4 text-left text-sm space-y-2 mb-6">
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Service</span>
+                    <span class="font-semibold">{{ order.service_name }}</span>
+                </div>
+                {% if order.link %}
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Account</span>
+                    <span class="font-semibold truncate max-w-[180px]">{{ order.link }}</span>
+                </div>
+                {% endif %}
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Amount</span>
+                    <span class="font-semibold">GH₵{{ '%.2f'|format(order.amount|float) }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Reference</span>
+                    <span class="font-mono text-xs text-slate-600">{{ order.reference }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Status</span>
+                    <span id="statusBadge" class="text-xs font-bold uppercase px-2 py-0.5 rounded-full
+                        {% if order.status == 'completed' %}bg-green-100 text-green-600
+                        {% elif order.status == 'failed' %}bg-red-100 text-red-600
+                        {% elif order.status in ('processing','pending') %}bg-blue-100 text-blue-600
+                        {% else %}bg-amber-100 text-amber-600{% endif %}">
+                        {{ order.status.replace('_', ' ') }}
+                    </span>
+                </div>
+            </div>
+
+            {% if order.status in ('processing', 'pending') %}
+            <p class="text-xs text-slate-400 mb-4" id="pollMsg">Checking status automatically…</p>
+            {% endif %}
+
+            <div class="flex flex-col gap-2">
+                <a href="{{ url_for('subscriptions.index') }}"
+                    class="glass-btn ripple w-full text-white font-bold py-3 rounded-xl text-sm">
+                    Order Another Subscription
+                </a>
+                {% if order.status == 'failed' %}
+                <a href="https://wa.me/233273533461?text={{ ('Order failed: ' + order.reference + ' — ' + order.service_name) | urlencode }}"
+                    target="_blank"
+                    class="w-full py-3 rounded-xl text-sm font-semibold bg-green-500 hover:bg-green-600 text-white transition-all">
+                    📲 Contact Support on WhatsApp
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if order.status in ('processing', 'pending') %}
+<script>
+(function() {
+    var ref = '{{ order.reference }}';
+    var pollTimer;
+    var attempts = 0;
+    var MAX_ATTEMPTS = 30; // poll for up to 5 minutes
+
+    function poll() {
+        attempts++;
+        fetch('/subscriptions/order/' + ref + '/poll')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.status === 'completed') {
+                    clearInterval(pollTimer);
+                    document.getElementById('statusIcon').textContent = '✅';
+                    document.getElementById('statusIcon').className = 'w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl bg-green-100';
+                    document.getElementById('statusTitle').textContent = 'Order Delivered!';
+                    document.getElementById('statusMsg').textContent = 'Your subscription has been activated.';
+                    document.getElementById('statusBadge').textContent = 'completed';
+                    document.getElementById('statusBadge').className = 'text-xs font-bold uppercase px-2 py-0.5 rounded-full bg-green-100 text-green-600';
+                    var pollMsg = document.getElementById('pollMsg');
+                    if (pollMsg) pollMsg.remove();
+                } else if (data.status === 'failed') {
+                    clearInterval(pollTimer);
+                    location.reload();
+                } else if (attempts >= MAX_ATTEMPTS) {
+                    clearInterval(pollTimer);
+                    var pollMsg = document.getElementById('pollMsg');
+                    if (pollMsg) pollMsg.textContent = 'Still processing — check back later or contact support.';
+                }
+            })
+            .catch(function() {});
+    }
+
+    pollTimer = setInterval(poll, 10000); // every 10 seconds
+})();
+</script>
+{% endif %}
+{% endblock %}

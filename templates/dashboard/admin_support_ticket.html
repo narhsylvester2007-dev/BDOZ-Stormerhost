@@ -1,0 +1,138 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Ticket #{{ ticket.id }}{% endblock %}
+{% block page_content %}
+<div class="flex items-center space-x-3 mb-6">
+    <a href="{{ url_for('support.admin_tickets') }}" class="text-slate-400 hover:text-slate-600 transition-colors">
+        <i data-lucide="arrow-left" class="w-5 h-5"></i>
+    </a>
+    <div>
+        <h1 class="text-xl font-bold">{{ ticket.subject }}</h1>
+        <p class="text-sm text-slate-500">From <strong>{{ ticket.user.username }}</strong> ({{ ticket.user.email }})</p>
+    </div>
+</div>
+
+<!-- Thread -->
+<div class="space-y-4 mb-6" id="ticket-thread">
+    {% for reply in ticket.replies %}
+    <div class="flex {% if reply.sender.role == 'admin' %}justify-end{% endif %}">
+        <div class="max-w-lg px-4 py-3 rounded-2xl text-sm
+            {% if reply.sender.role == 'admin' %}
+            bg-blue-600 text-white rounded-br-sm
+            {% else %}
+            bg-white border border-slate-200 text-slate-800 rounded-bl-sm
+            {% endif %}">
+            <p class="font-semibold text-xs mb-1 opacity-70">
+                {{ reply.sender.username }} · {{ reply.created_at.strftime('%d %b %H:%M') }}
+            </p>
+            <p class="whitespace-pre-wrap">{{ reply.message }}</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Reply Form -->
+<div class="glass-card rounded-2xl p-5">
+    <form method="POST" action="{{ url_for('support.admin_reply_ticket', ticket_id=ticket.id) }}" class="space-y-3" id="admin-reply-form">
+        <textarea name="message" rows="3" required placeholder="Type your reply..."
+            class="w-full glass-input px-4 py-3 rounded-xl resize-none transition-all text-sm"></textarea>
+        <div class="flex items-center gap-3">
+            <select name="status" class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                <option value="open" {% if ticket.status == 'open' %}selected{% endif %}>Open</option>
+                <option value="in_progress" {% if ticket.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                <option value="resolved" {% if ticket.status == 'resolved' %}selected{% endif %}>Resolved</option>
+            </select>
+            <button type="submit" id="admin-reply-btn" onclick="setButtonLoading(this)" class="glass-btn px-6 py-2.5 rounded-xl text-white font-semibold text-sm">
+                Send Reply
+            </button>
+        </div>
+    </form>
+</div>
+<script>
+// Prevent double-submit on admin reply form
+(function() {
+    var form = document.getElementById('admin-reply-form');
+    var btn  = document.getElementById('admin-reply-btn');
+    if (!form || !btn) return;
+    form.addEventListener('submit', function(e) {
+        if (btn.disabled) { e.preventDefault(); return; }
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+    });
+})();
+</script>
+
+<script>
+(function() {
+    var ticketId = {{ ticket.id }};
+    var lastReplyCount = {{ ticket.replies.count() }};
+    var pollTimer = null;
+
+    function loadThread() {
+        fetch('/api/admin/tickets/' + ticketId + '?_=' + Date.now())
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var currentReplyCount = data.replies.length;
+                
+                // Check if there are new messages
+                if (currentReplyCount > lastReplyCount) {
+                    console.log('[Admin] New replies detected, reloading...');
+                    lastReplyCount = currentReplyCount;
+                    
+                    // Rebuild the thread
+                    var thread = document.getElementById('ticket-thread');
+                    thread.innerHTML = data.replies.map(function(r) {
+                        var isAdmin = r.is_admin;
+                        var alignClass = isAdmin ? 'justify-end' : '';
+                        var bgClass = isAdmin ? 'bg-blue-600 text-white rounded-br-sm' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm';
+                        
+                        return '<div class="flex ' + alignClass + '">'
+                            + '<div class="max-w-lg px-4 py-3 rounded-2xl text-sm ' + bgClass + '">'
+                            + '<p class="font-semibold text-xs mb-1 opacity-70">'
+                            + escapeHtml(r.sender) + ' · ' + r.created_at
+                            + '</p>'
+                            + '<p class="whitespace-pre-wrap">' + escapeHtml(r.message) + '</p>'
+                            + '</div>'
+                            + '</div>';
+                    }).join('');
+                    
+                    // Scroll to bottom
+                    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+                }
+                
+                // Stop polling if resolved
+                if (data.status === 'resolved') {
+                    stopPolling();
+                }
+            })
+            .catch(function(err) {
+                console.error('[Admin] Failed to poll ticket:', err);
+            });
+    }
+
+    function startPolling() {
+        console.log('[Admin] Starting polling for ticket', ticketId);
+        pollTimer = setInterval(loadThread, 5000); // Poll every 5 seconds
+    }
+
+    function stopPolling() {
+        if (pollTimer) {
+            console.log('[Admin] Stopping polling');
+            clearInterval(pollTimer);
+            pollTimer = null;
+        }
+    }
+
+    function escapeHtml(text) {
+        var div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // Start polling when page loads
+    startPolling();
+
+    // Stop polling when leaving page
+    window.addEventListener('beforeunload', stopPolling);
+})();
+</script>
+{% endblock %}

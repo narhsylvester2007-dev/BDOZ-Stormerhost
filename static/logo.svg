@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60" fill="none">
+  <defs>
+    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Icon box -->
+  <rect x="0" y="4" width="52" height="52" rx="14" fill="url(#g1)"/>
+
+  <!-- Signal arcs -->
+  <circle cx="26" cy="38" r="4" fill="white"/>
+  <path d="M16 32 Q26 20 36 32" stroke="white" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.7"/>
+  <path d="M10 26 Q26 10 42 26" stroke="white" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.4"/>
+
+  <!-- Brand name -->
+  <text x="62" y="26" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e293b" letter-spacing="0.5">Best Data</text>
+  <text x="62" y="44" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="url(#g2)" letter-spacing="0.5">Offer Zone</text>
+</svg>

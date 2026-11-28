@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block title %}Subscriptions - Best Data Offer Zone{% endblock %}
+{% block content %}
+
+<style>
+  .subs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+  @media (min-width: 768px) {
+    .subs-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+  .sub-card {
+    background: #ffffff;
+    border: 1px solid rgba(200,200,220,0.4);
+    border-radius: 15px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    padding: 24px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    cursor: pointer;
+  }
+  .sub-card:hover { transform: translateY(-4px); box-shadow: 0 10px 28px rgba(0,0,0,0.1); }
+  .sub-icon {
+    width: 64px; height: 64px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .sub-name { font-size: 14px; font-weight: 700; color: #1e293b; text-align: center; line-height: 1.3; }
+  .sub-tagline { font-size: 11px; color: #64748b; text-align: center; line-height: 1.4; }
+  .sub-btn {
+    margin-top: auto; width: 100%; padding: 9px 0; border-radius: 10px;
+    border: none; font-size: 13px; font-weight: 600; color: #ffffff;
+    cursor: pointer; transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+  .sub-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+  html.dark .sub-card { background: rgba(30,41,59,0.9); border-color: rgba(255,255,255,0.08); }
+  html.dark .sub-name { color: #f1f5f9; }
+  html.dark .sub-tagline { color: #94a3b8; }
+</style>
+
+<div class="min-h-screen px-4 py-12">
+  <div class="max-w-3xl mx-auto">
+
+    <div class="text-center mb-10">
+      <img src="{{ url_for('static', filename='logo.png') }}" alt="Best Data Offer Zone" class="h-12 w-auto mx-auto mb-5">
+      <h1 class="text-2xl font-bold text-slate-900" style="font-family:'Inter',sans-serif;">Subscriptions</h1>
+      <p class="text-slate-500 text-sm mt-2">Tap any service to order via WhatsApp instantly</p>
+    </div>
+
+    <div class="subs-grid">
+      {% for svc in services %}
+      <div class="sub-card">
+        <div class="sub-icon" style="background: {{ svc.bg }};">
+          {% if svc.slug == 'netflix' %}
+          <svg width="38" height="38" viewBox="0 0 111 30" fill="none"><path d="M105.062 0.00170898L91.4129 0L80.2197 17.2625V0H67.5332V29.9983L81.1836 30L92.3768 12.7375V30H105.062V0.00170898Z" fill="#E50914"/><path d="M0 0V30H12.6865V18.75L23.8797 30H40.2197L25.5664 15L40.2197 0H23.8797L12.6865 11.25V0H0Z" fill="#E50914"/><path d="M44.5332 0V30H57.2197V18.75H67.5332V9.375H57.2197V8.4375H67.5332V0H44.5332Z" fill="#E50914"/></svg>
+          {% elif svc.slug == 'spotify' %}
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="#1DB954"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424a.622.622 0 0 1-.857.207c-2.348-1.435-5.304-1.76-8.785-.964a.623.623 0 0 1-.277-1.215c3.809-.87 7.076-.496 9.712 1.115a.623.623 0 0 1 .207.857zm1.223-2.722a.78.78 0 0 1-1.072.257c-2.687-1.652-6.785-2.131-9.965-1.166a.78.78 0 0 1-.973-.519.781.781 0 0 1 .52-.973c3.632-1.102 8.147-.568 11.233 1.329a.78.78 0 0 1 .257 1.072zm.105-2.835C14.692 8.95 9.375 8.775 6.297 9.71a.937.937 0 1 1-.543-1.794c3.532-1.072 9.404-.865 13.115 1.338a.937.937 0 0 1-.955 1.613z"/></svg>
+          {% elif svc.slug == 'apple_music' %}
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="white"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+          {% elif svc.slug == 'snapchat_plus' %}
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none"><path d="M12.166 2C9.037 2 7.001 3.948 7.001 7.2v.8c-.4.1-.8.3-1.1.6-.3.3-.4.7-.3 1.1.1.4.4.7.8.8l.6.2c-.5 1.1-1.3 2-2.3 2.6-.2.1-.3.4-.2.6.1.2.3.3.5.3 1.2.1 2.3.5 3.2 1.2.1.1.2.1.3.1h.1c.1 0 .2 0 .3-.1.4-.3.9-.4 1.4-.4.5 0 1 .1 1.4.4.1.1.2.1.3.1h.1c.1 0 .2 0 .3-.1.9-.7 2-1.1 3.2-1.2.2 0 .4-.1.5-.3.1-.2 0-.5-.2-.6-1-.6-1.8-1.5-2.3-2.6l.6-.2c.4-.1.7-.4.8-.8.1-.4 0-.8-.3-1.1-.3-.3-.7-.5-1.1-.6V7.2C17.331 3.948 15.295 2 12.166 2z" fill="#000000"/></svg>
+          {% elif svc.slug == 'icloud' %}
+          <svg width="38" height="28" viewBox="0 0 24 18" fill="none"><path d="M19.35 7.04A7.49 7.49 0 0 0 12 2C9.11 2 6.6 3.64 5.35 6.04A5.994 5.994 0 0 0 0 12c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" fill="#0ea5e9"/></svg>
+          {% elif svc.slug == 'apple_tv' %}
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="white"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+          {% else %}
+          <span class="font-bold text-lg" style="color:{{ svc.text_color }};">{{ svc.name[0] }}</span>
+          {% endif %}
+        </div>
+        <div class="sub-name">{{ svc.name }}</div>
+        <div class="sub-tagline">{{ svc.tagline }}</div>
+        {% if svc.price %}
+        <div style="font-size:15px;font-weight:800;color:#2563eb;">GH₵{{ '%.2f'|format(svc.price) }}</div>
+        {% endif %}
+        <button class="sub-btn" style="background:{% if svc.slug == 'netflix' %}#E50914{% elif svc.slug == 'spotify' %}#1DB954{% elif svc.slug == 'apple_music' %}#6a3093{% elif svc.slug == 'snapchat_plus' %}#6c47ff{% elif svc.slug == 'icloud' %}#0ea5e9{% else %}#555555{% endif %};"
+            onclick="redirectToWhatsApp('{{ svc.name }}', '{{ '%.2f'|format(svc.price) if svc.price else '' }}')">
+          Buy Now
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <p class="text-center text-xs text-slate-400 mt-10">
+      Orders are processed via WhatsApp. You'll receive confirmation after payment.
+    </p>
+
+  </div>
+</div>
+
+<script>
+  function redirectToWhatsApp(service, price) {
+    var number = '233273533461';
+    var msg = price
+      ? 'Hello Best Data, I want to buy ' + service + ' (GH₵' + price + ')'
+      : 'Hello Best Data, I want to buy ' + service;
+    window.open('https://wa.me/' + number + '?text=' + encodeURIComponent(msg), '_blank');
+  }
+</script>
+
+{% endblock %}

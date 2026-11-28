@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Order Retry Database Repair</title>
+    {% include 'public/rounded_rectangles.html' %}
+</head>
+<body style="font-family:system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;color:#1e293b">
+    <h1>Database Repair</h1>
+    <p>This page works without the dashboard. It can repair API-order retry columns, create storefront catalog, order, delivery-history, promo, refund, payout, and wallet tables, add storefront design and pricing fields, expand MySQL logo storage for larger uploads, allow optional receipt email, and enable owner-direct storefront orders. Verify with an active admin account.</p>
+    {% if error %}
+    <p role="alert" style="padding:12px;background:#fee2e2;color:#991b1b;border-radius:8px">{{ error }}</p>
+    {% endif %}
+    {% if added %}
+    <p style="padding:12px;background:#dcfce7;color:#166534;border-radius:8px">
+        Added: {{ added|join(', ') }}. Reload this page to verify the final status.
+    </p>
+    {% endif %}
+    <ul>
+        {% for name, exists in columns.items() %}
+        <li><code>{{ name }}</code>: {{ 'present' if exists else 'missing' }}</li>
+        {% endfor %}
+    </ul>
+    <h2>PMU checkout database</h2>
+    <p>PMU checkout schema: {% if pmu_checkout_needs_upgrade is not defined %}unknown{% elif pmu_checkout_needs_upgrade %}needs repair{% else %}ready{% endif %}</p>
+    <h2>Storefront audit text encoding</h2>
+    {% if audit_unicode_status|default('unknown') == 'ready' %}<p>Audit text encoding: ready (utf8mb4).</p>
+    {% elif audit_unicode_status|default('unknown') == 'needs_repair' %}<p>Audit text encoding: needs repair to support currency symbols and other Unicode text.</p>
+    {% elif audit_unicode_status|default('unknown') == 'unsupported' %}<p>Audit text encoding: the column has a non-standard definition. Ask your hosting provider to review it; no automatic change will be made.</p>
+    {% elif audit_unicode_status|default('unknown') == 'missing' %}<p>Audit text encoding: the audit table or column is missing. Create the storefront tables first.</p>
+    {% elif audit_unicode_status|default('unknown') == 'not_applicable' %}<p>Audit text encoding: MySQL-specific repair not applicable.</p>
+    {% else %}<p>Audit text encoding: unknown.</p>{% endif %}
+    <h2>Storefront database tables</h2>
+    <ul>
+        {% for name, exists in storefront_tables.items() %}
+        <li><code>{{ name }}</code>: {{ 'present' if exists else 'missing' }}</li>
+        {% endfor %}
+    </ul>
+    <h2>MoMo reminder tables</h2>
+    <ul>
+        {% for name, exists in (momo_tables|default({})).items() %}
+        <li><code>{{ name }}</code>: {{ 'present' if exists else 'missing' }}</li>
+        {% endfor %}
+    </ul>
+    <h2>SMS broadcast queue tables</h2>
+    <ul>
+        {% for name, exists in (sms_broadcast_tables|default({})).items() %}
+        <li><code>{{ name }}</code>: {{ 'present' if exists else 'missing' }}</li>
+        {% endfor %}
+    </ul>
+    <h2>Storefront appearance fields</h2>
+    <p>These fields support landing-page and dashboard designs, shop logos, sidebar background and text colors, owner-managed email and WhatsApp channels, owner-set agent/customer prices, agent landing-page designs, and network availability toggles.</p>
+    <ul>
+        {% for name, exists in (storefront_columns|default({})).items() %}
+        <li><code>storefronts.{{ name }}</code>: {{ 'present' if exists else 'missing' }}</li>
+        {% endfor %}
+        {% for name, exists in (storefront_agent_columns|default({})).items() %}
+        <li><code>storefront_agents.{{ name }}</code>: {{ 'present' if exists else 'missing' }}</li>
+        {% endfor %}
+        {% for name, exists in (storefront_bundle_columns|default({})).items() %}
+        <li><code>storefront_bundles.{{ name }}</code>: {{ 'present' if exists else 'missing' }}</li>
+        {% endfor %}
+        {% for name, exists in (storefront_order_columns|default({})).items() %}
+        <li><code>storefront_orders.{{ name }}</code>: {{ 'present' if exists else 'missing' }}</li>
+        {% endfor %}
+    </ul>
+    {% if columns.values()|select('equalto', false)|list or storefront_tables.values()|select('equalto', false)|list or (momo_tables|default({})).values()|select('equalto', false)|list or (sms_broadcast_tables|default({})).values()|select('equalto', false)|list or (storefront_columns|default({})).values()|select('equalto', false)|list or (storefront_agent_columns|default({})).values()|select('equalto', false)|list or (storefront_bundle_columns|default({})).values()|select('equalto', false)|list or (storefront_order_columns|default({})).values()|select('equalto', false)|list or logo_storage_needs_upgrade|default(false) or storefront_customer_email_needs_upgrade|default(false) or storefront_owner_orders_need_upgrade|default(false) or pmu_checkout_needs_upgrade|default(false) or audit_unicode_status|default('unknown') == 'needs_repair' %}
+    <form method="post" autocomplete="off">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <p style="padding:12px;background:#fff7ed;color:#9a3412;border-radius:8px">
+            Back up the database before continuing. These actions only add missing schema or adjust storage/optional fields; they do not delete existing order or storefront data.
+        </p>
+        {% if needs_admin_login %}
+        <label style="display:block;margin:16px 0">
+            Admin email
+            <input type="email" name="email" required autocomplete="username"
+                style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:6px">
+        </label>
+        {% endif %}
+        <label style="display:block;margin:16px 0">
+            Admin password
+            <input type="password" name="password" required autocomplete="current-password"
+                style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:6px">
+        </label>
+        <label style="display:block;margin:16px 0">
+            <input type="checkbox" name="confirm" value="yes" required>
+            I have backed up the database and authorize this schema repair.
+        </label>
+        {% if columns.values()|select('equalto', false)|list %}
+        <button type="submit" name="action" value="repair_columns" style="padding:10px 16px">Add missing retry columns</button>
+        {% endif %}
+        {% if storefront_tables.values()|select('equalto', false)|list or pmu_checkout_needs_upgrade|default(false) %}
+        <button type="submit" name="action" value="create_storefront_tables" style="padding:10px 16px">Repair PMU checkout and storefront commerce tables</button>
+        {% endif %}
+        {% if (momo_tables|default({})).values()|select('equalto', false)|list %}
+        <button type="submit" name="action" value="create_momo_reminder_tables" style="padding:10px 16px">Create MoMo reminder tables</button>
+        {% endif %}
+        {% if (sms_broadcast_tables|default({})).values()|select('equalto', false)|list %}
+        <button type="submit" name="action" value="create_sms_broadcast_tables" style="padding:10px 16px">Create SMS broadcast queue tables</button>
+        {% endif %}
+        {% if storefront_tables.get('storefronts') and ((storefront_columns|default({})).values()|select('equalto', false)|list or (storefront_agent_columns|default({})).values()|select('equalto', false)|list or (storefront_bundle_columns|default({})).values()|select('equalto', false)|list or (storefront_order_columns|default({})).values()|select('equalto', false)|list) %}
+        <button type="submit" name="action" value="add_storefront_branding_columns" style="padding:10px 16px">Add missing storefront design and pricing fields</button>
+        {% endif %}
+        {% if logo_storage_needs_upgrade|default(false) %}
+        <button type="submit" name="action" value="upgrade_storefront_logo_storage" style="padding:10px 16px">Expand storefront logo storage for 5 MB uploads</button>
+        {% endif %}
+        {% if storefront_customer_email_needs_upgrade|default(false) %}
+        <button type="submit" name="action" value="upgrade_storefront_customer_email" style="padding:10px 16px">Allow optional storefront receipt email</button>
+        {% endif %}
+        {% if storefront_owner_orders_need_upgrade|default(false) %}
+        <button type="submit" name="action" value="upgrade_storefront_owner_orders" style="padding:10px 16px">Enable owner-direct storefront orders</button>
+        {% endif %}
+        {% if audit_unicode_status|default('unknown') == 'needs_repair' %}
+        <button type="submit" name="action" value="upgrade_storefront_audit_unicode" style="padding:10px 16px">Repair storefront audit text encoding</button>
+        {% endif %}
+    </form>
+    {% elif not logo_storage_needs_upgrade|default(false) and audit_unicode_status|default('unknown') not in ('unsupported', 'missing', 'unknown') %}
+    <p style="padding:12px;background:#dcfce7;color:#166534;border-radius:8px">
+        All retry columns, storefront tables, delivery history, design, agent-wallet, pricing, promo, and network-availability fields are present.
+    </p>
+    {% endif %}
+    {% if added %}
+    <p>Retry columns added: {{ added|join(', ') }}</p>
+    {% endif %}
+    {% if created_tables %}
+    <p>Database tables created: {{ created_tables|join(', ') }}</p>
+    {% endif %}
+</body>
+</html>

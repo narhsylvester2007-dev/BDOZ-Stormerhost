@@ -1,0 +1,515 @@
+{% extends 'base.html' %}
+{% block title %}Buy Data - {% if seller.role == 'admin' %}Best Data Offer Zone{% else %}{{ seller.username }}{% endif %}{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-12">
+<div class="w-full max-w-md">
+    <div class="text-center mb-8">
+        <img src="{{ url_for('static', filename='logo.png') }}?v=2" alt="Best Data Offer Zone" class="h-14 w-auto mx-auto mb-4">
+        <h1 class="text-2xl font-bold">Buy Data Bundle</h1>
+        <p class="text-slate-500 text-sm mt-1">Powered by {% if seller.role == 'admin' %}Best Data Offer Zone{% else %}{{ seller.username }}{% endif %}</p>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+        <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-3">Select Network</label>
+            <div class="grid grid-cols-3 gap-2">
+                {% for net in ['MTN', 'AT', 'TEL'] %}
+                {% if disabled_networks and disabled_networks.get(net) %}
+                <div class="relative py-3 border-2 border-slate-100 rounded-xl text-sm font-bold text-slate-300 bg-slate-50 text-center cursor-not-allowed select-none">
+                    {{ net }}
+                    <span class="absolute -top-2 left-1/2 -translate-x-1/2 text-[9px] font-bold bg-red-500 text-white px-1.5 py-0.5 rounded-full whitespace-nowrap">Out of Stock</span>
+                </div>
+                {% elif net in bundles.keys() %}
+                <button type="button" onclick="selectNetwork('{{ net }}')" id="net_{{ net }}"
+                    class="network-btn py-3 border-2 border-slate-100 rounded-xl text-sm font-bold text-slate-600 hover:border-blue-300 transition-all">
+                    {{ net }}
+                </button>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-3">Select Bundle</label>
+            <div id="bundleGrid" class="grid grid-cols-3 gap-2 overflow-x-auto">
+                <p class="col-span-3 text-sm text-slate-400 text-center py-4">Select a network first</p>
+            </div>
+        </div>
+
+        <form method="POST" id="buyForm" class="space-y-4">
+            <input type="hidden" name="network" id="selectedNetwork">
+            <input type="hidden" name="volume" id="selectedVolume">
+            <input type="hidden" name="paystack_ref" id="paystackRef">
+
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Recipient Number</label>
+                <input type="tel" name="recipient" id="recipientInput" required placeholder="MTN: 0241899321 | AT: 0273533461 | TEL: 0203895146"
+                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
+                    autocomplete="tel" inputmode="numeric">
+                <p id="recipientNameHint" class="mt-1.5 text-sm font-semibold text-emerald-700 hidden"></p>
+                <div class="mt-3 flex items-center gap-3">
+                    <button type="button" id="verifyNumberBtn" onclick="verifyNumber()"
+                        class="px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 text-sm font-semibold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                        Check Number
+                    </button>
+                    <span id="verifyNumberResult" class="text-xs font-medium hidden"></span>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">MoMo number to pay from</label>
+                <input type="tel" id="payerInput" placeholder="Defaults to recipient number"
+                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
+                    autocomplete="tel" inputmode="numeric">
+                <p class="mt-1 text-xs text-slate-400">USSD PIN prompt is sent to this number.</p>
+            </div>
+
+            <div id="priceDisplay" class="hidden p-3 bg-blue-50 border border-blue-200 rounded-xl flex justify-between items-center">
+                <span class="text-sm text-blue-700 font-medium" id="priceLabel">—</span>
+                <span class="font-bold text-blue-800" id="priceValue">GH₵0.00</span>
+            </div>
+
+            <button type="button" id="payBtn" onclick="initPayment('momo')"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl transition-all disabled:opacity-50">
+                Pay with Mobile Money
+            </button>
+            <button type="button" id="cardBtn" onclick="initPayment('card')"
+                class="w-full bg-white hover:bg-slate-50 text-slate-700 font-semibold py-3 rounded-xl border border-slate-200 transition-all disabled:opacity-50">
+                Pay with Card
+            </button>
+        </form>
+        <div class="mt-4 text-center">
+            <a href="{{ url_for('dashboard.track_order') }}" class="text-xs text-slate-400 hover:text-blue-600 transition-colors">
+                Track an existing order
+            </a>
+        </div>
+        {% if seller.phone %}
+        <div class="mt-4 flex items-center justify-center space-x-2 p-3 bg-green-50 border border-green-200 rounded-xl">
+            <span class="text-lg">📞</span>
+            <div class="text-center">
+                <p class="text-xs text-green-600 font-semibold uppercase tracking-wide">Support</p>
+                <a href="tel:{{ seller.phone }}" class="text-sm font-bold text-green-700 hover:underline">{{ seller.phone }}</a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+</div>
+
+<div id="waitingModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl p-6 text-center shadow-xl">
+        <div class="mx-auto mb-4 h-12 w-12 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin"></div>
+        <h2 class="text-lg font-bold text-slate-800">Authorize on your phone</h2>
+        <p id="waitingText" class="mt-2 text-sm text-slate-500">A MoMo prompt was sent. Enter your PIN to complete payment.</p>
+        <p id="waitingRef" class="mt-3 text-xs font-mono text-slate-400"></p>
+        <div id="otpEntry" class="hidden mt-4 text-left">
+            <label for="paystackOtp" class="block text-sm font-semibold text-slate-700">Paystack verification code</label>
+            <input id="paystackOtp" type="text" inputmode="numeric" autocomplete="one-time-code"
+                maxlength="10" pattern="[0-9]{4,10}" placeholder="Enter the code sent to your phone"
+                class="mt-2 w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+            <p id="otpError" class="mt-2 text-sm text-red-600 hidden" role="alert"></p>
+            <button type="button" id="submitOtpBtn" onclick="submitPaystackOtp()"
+                class="mt-3 w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl">
+                Verify code
+            </button>
+        </div>
+        <button type="button" id="manualCheckBtn" onclick="executePollCheck(currentRef, true)"
+            class="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl">
+            I Have Approved on My Phone
+        </button>
+        <button type="button" onclick="cancelWaiting()"
+            class="mt-2 w-full text-sm text-slate-500 hover:text-slate-700 py-2">
+            Cancel & Try Again
+        </button>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if payment_provider == 'paystack' %}
+<script src="https://js.paystack.co/v1/inline.js"></script>
+{% endif %}
+<script>
+let BUNDLES = {{ bundles | tojson }};
+const PAYSTACK_KEY = "{{ paystack_key }}";
+const PAYMENT_PROVIDER = "{{ payment_provider }}";
+const SELLER_SLUG = {{ (seller.username | replace(' ', '-')) | tojson }};
+const SUCCESS_BASE = '{{ url_for("dashboard.order_success", ref="") }}';
+let selectedNet = '', selectedVol = '', selectedPrice = 0;
+
+let isPollingActive = false;
+let isPollRequestInFlight = false;
+let pollTimer = null;
+let pollAttempts = 0;
+let currentRef = '';
+const MAX_POLL_ATTEMPTS = 60;
+
+function selectNetwork(net) {
+    selectedNet = net;
+    document.getElementById('selectedNetwork').value = net;
+    document.querySelectorAll('.network-btn').forEach(b => {
+        b.classList.remove('border-blue-500','bg-blue-50','text-blue-600');
+        b.classList.add('border-slate-100','text-slate-600');
+    });
+    const btn = document.getElementById('net_' + net);
+    btn.classList.add('border-blue-500','bg-blue-50','text-blue-600');
+    btn.classList.remove('border-slate-100','text-slate-600');
+    renderBundles(net);
+}
+
+function renderBundles(net) {
+    const grid = document.getElementById('bundleGrid');
+    const bundles = BUNDLES[net] || [];
+    document.getElementById('selectedVolume').value = '';
+    document.getElementById('priceDisplay').classList.add('hidden');
+    if (!bundles.length) { grid.innerHTML = '<p class="col-span-3 text-sm text-slate-400 text-center py-4">No bundles available</p>'; return; }
+    grid.innerHTML = bundles.map(b => `
+        <button type="button" onclick="selectBundle('${b.volume}', ${b.price}, this)"
+            class="bundle-btn flex flex-col items-center py-3 border-2 border-slate-100 rounded-xl hover:border-blue-300 transition-all">
+            <span class="font-bold text-sm text-slate-800">${b.volume}</span>
+            <span class="text-xs text-blue-600 font-semibold">GH₵${b.price.toFixed(2)}</span>
+        </button>`).join('');
+}
+
+function selectBundle(vol, price, el) {
+    selectedVol = vol; selectedPrice = price;
+    document.getElementById('selectedVolume').value = vol;
+    document.querySelectorAll('.bundle-btn').forEach(b => {
+        b.classList.remove('border-blue-500','bg-blue-50');
+        b.classList.add('border-slate-100');
+    });
+    el.classList.add('border-blue-500','bg-blue-50');
+    el.classList.remove('border-slate-100');
+    document.getElementById('priceDisplay').classList.remove('hidden');
+    document.getElementById('priceLabel').textContent = `${selectedNet} ${vol}`;
+    document.getElementById('priceValue').textContent = `GH₵${price.toFixed(2)}`;
+}
+
+function verifyNumber() {
+    const recipient = document.getElementById('recipientInput').value.trim();
+    if (!recipient || recipient.length < 10) { alert('Enter a valid recipient number'); return; }
+    const btn = document.getElementById('verifyNumberBtn');
+    const result = document.getElementById('verifyNumberResult');
+    btn.disabled = true;
+    btn.textContent = 'Checking...';
+    result.classList.add('hidden');
+    fetch('{{ url_for("dashboard.verify_number") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({phoneNumber: recipient})
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.textContent = 'Check Number';
+        result.classList.remove('hidden');
+        if (data.error) {
+            result.textContent = data.error;
+            result.className = 'text-xs font-medium text-red-600';
+            return;
+        }
+        if (data.servable) {
+            result.textContent = data.message || 'This number can be served.';
+            result.className = 'text-xs font-medium text-green-700';
+        } else if (data.recommendation === 'activate_first') {
+            result.textContent = data.message || 'New/frozen line — consider 1GB first.';
+            result.className = 'text-xs font-medium text-amber-700';
+        } else {
+            result.textContent = data.message || 'Number may not be servicable.';
+            result.className = 'text-xs font-medium text-amber-700';
+        }
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.textContent = 'Check Number';
+        result.classList.remove('hidden');
+        result.textContent = 'Unable to verify number right now. You can still proceed.';
+        result.className = 'text-xs font-medium text-slate-500';
+    });
+}
+
+function resetSubmitButton() {
+    const payBtn = document.getElementById('payBtn');
+    const cardBtn = document.getElementById('cardBtn');
+    if (payBtn) { payBtn.disabled = false; payBtn.textContent = 'Pay with Mobile Money'; }
+    if (cardBtn) { cardBtn.disabled = false; }
+}
+
+function showWaiting(ref, text, gatewayStatus) {
+    currentRef = ref;
+    document.getElementById('waitingRef').textContent = ref;
+    const needsOtp = gatewayStatus === 'send_otp';
+    document.getElementById('waitingText').textContent = needsOtp
+        ? 'Paystack sent a verification code to your phone. Enter it below to continue your payment.'
+        : text || 'A MoMo prompt was sent. Enter your PIN on your phone.';
+    document.getElementById('otpEntry').classList.toggle('hidden', !needsOtp);
+    document.getElementById('manualCheckBtn').classList.toggle('hidden', needsOtp);
+    document.getElementById('paystackOtp').value = '';
+    document.getElementById('otpError').classList.add('hidden');
+    document.getElementById('waitingModal').classList.remove('hidden');
+}
+
+function submitPaystackOtp() {
+    const otpInput = document.getElementById('paystackOtp');
+    const otpError = document.getElementById('otpError');
+    const submitBtn = document.getElementById('submitOtpBtn');
+    const otp = otpInput.value.trim();
+    if (!/^[0-9]{4,10}$/.test(otp)) {
+        otpError.textContent = 'Enter the verification code sent by Paystack.';
+        otpError.classList.remove('hidden');
+        return;
+    }
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Verifying...';
+    otpError.classList.add('hidden');
+    fetch('/buy/' + encodeURIComponent(SELLER_SLUG) + '/submit-otp', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: JSON.stringify({reference: currentRef, otp: otp})
+    })
+    .then(function(response) {
+        return response.json().then(function(data) {
+            if (!response.ok) throw new Error(data.error || 'Could not verify the code.');
+            return data;
+        });
+    })
+    .then(function(data) {
+        if (data.gateway_status === 'send_otp') {
+            otpError.textContent = data.display_text || 'Paystack requested another verification code.';
+            otpError.classList.remove('hidden');
+            otpInput.value = '';
+            return;
+        }
+        document.getElementById('otpEntry').classList.add('hidden');
+        document.getElementById('manualCheckBtn').classList.remove('hidden');
+        document.getElementById('waitingText').textContent = data.display_text;
+        startStatusPolling(currentRef);
+    })
+    .catch(function(error) {
+        otpError.textContent = error.message || 'Could not verify the code.';
+        otpError.classList.remove('hidden');
+    })
+    .finally(function() {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Verify code';
+    });
+}
+
+function hideWaiting() {
+    document.getElementById('waitingModal').classList.add('hidden');
+    const el = document.activeElement;
+    if (el && el.blur) el.blur();
+}
+
+function cancelWaiting() {
+    stopStatusPolling();
+    hideWaiting();
+    resetSubmitButton();
+}
+
+function startStatusPolling(reference) {
+    stopStatusPolling();
+    isPollingActive = true;
+    pollAttempts = 0;
+    currentRef = reference;
+    executePollCheck(reference, false);
+}
+
+function stopStatusPolling() {
+    isPollingActive = false;
+    isPollRequestInFlight = false;
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+}
+
+function executePollCheck(reference, isManualCheck) {
+    if (!reference || (!isPollingActive && !isManualCheck)) return;
+    if (isPollRequestInFlight) return;
+    if (pollAttempts >= MAX_POLL_ATTEMPTS && !isManualCheck) {
+        stopStatusPolling();
+        alert('Still waiting for confirmation. Keep this page open, or track the order with the reference shown.');
+        resetSubmitButton();
+        return;
+    }
+    pollAttempts++;
+    isPollRequestInFlight = true;
+    const manualBtn = document.getElementById('manualCheckBtn');
+    if (isManualCheck && manualBtn) {
+        manualBtn.disabled = true;
+        manualBtn.textContent = 'Checking...';
+    }
+    let controller = null;
+    let timeoutId = null;
+    if (typeof AbortController !== 'undefined') {
+        controller = new AbortController();
+        timeoutId = setTimeout(function() { try { controller.abort(); } catch (e) {} }, 8000);
+    }
+    fetch('/api/payments/check-status?reference=' + encodeURIComponent(reference), {
+        method: 'GET',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+    })
+    .then(function(res) {
+        if (timeoutId) clearTimeout(timeoutId);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+    })
+    .then(function(data) {
+        isPollRequestInFlight = false;
+        if (isManualCheck && manualBtn) {
+            manualBtn.disabled = false;
+            manualBtn.textContent = 'I Have Approved on My Phone';
+        }
+        if (!isPollingActive && !isManualCheck) return;
+        if (data.status === 'success') {
+            stopStatusPolling();
+            hideWaiting();
+            window.location.href = SUCCESS_BASE + encodeURIComponent(reference);
+        } else if (data.status === 'failed') {
+            stopStatusPolling();
+            hideWaiting();
+            resetSubmitButton();
+            alert(data.message || 'Payment failed or was cancelled.');
+        } else if (isPollingActive) {
+            pollTimer = setTimeout(function() { executePollCheck(reference, false); }, 3500);
+        }
+    })
+    .catch(function() {
+        if (timeoutId) clearTimeout(timeoutId);
+        isPollRequestInFlight = false;
+        if (isManualCheck && manualBtn) {
+            manualBtn.disabled = false;
+            manualBtn.textContent = 'I Have Approved on My Phone';
+        }
+        if (isPollingActive) {
+            pollTimer = setTimeout(function() { executePollCheck(reference, false); }, 4500);
+        }
+    });
+}
+
+function initPayment(method) {
+    if (!selectedNet || !selectedVol) { alert('Please select a bundle'); return; }
+    const recipient = document.getElementById('recipientInput').value.trim();
+    if (!recipient || recipient.length < 10) { alert('Enter a valid recipient number'); return; }
+    const payer = (document.getElementById('payerInput').value.trim() || recipient);
+
+    const payBtn = document.getElementById('payBtn');
+    const cardBtn = document.getElementById('cardBtn');
+    payBtn.disabled = true;
+    cardBtn.disabled = true;
+    payBtn.textContent = 'Preparing...';
+
+    fetch('/buy/' + encodeURIComponent(SELLER_SLUG) + '/init', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({network: selectedNet, volume: selectedVol, recipient: recipient})
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.error) {
+            alert(data.error);
+            resetSubmitButton();
+            return;
+        }
+        const txRef = data.reference;
+        document.getElementById('paystackRef').value = txRef;
+
+        if (PAYMENT_PROVIDER !== 'paystack') {
+            fetch('/buy/' + encodeURIComponent(SELLER_SLUG) + '/moolre', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({reference: txRef, payer: payer})
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(moolreData) {
+                if (moolreData.error) { alert(moolreData.error); resetSubmitButton(); return; }
+                window.location.href = moolreData.payment_url;
+            })
+            .catch(function() { alert('Failed to initialize payment.'); resetSubmitButton(); });
+            return;
+        }
+
+        if (method === 'card') {
+            fetch('/buy/' + encodeURIComponent(SELLER_SLUG) + '/init-card', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({reference: txRef})
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(card) {
+                if (card.error) { alert(card.error); resetSubmitButton(); return; }
+                const handler = PaystackPop.setup({
+                    key: PAYSTACK_KEY,
+                    access_code: card.access_code,
+                    onClose: function() { resetSubmitButton(); },
+                    callback: function() {
+                        showWaiting(txRef, 'Confirming card payment...');
+                        startStatusPolling(txRef);
+                    }
+                });
+                handler.openIframe();
+            })
+            .catch(function() { alert('Could not start card checkout.'); resetSubmitButton(); });
+            return;
+        }
+
+        fetch('/buy/' + encodeURIComponent(SELLER_SLUG) + '/charge-momo', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({reference: txRef, payer: payer})
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(chg) {
+            if (chg.error) { alert(chg.error); resetSubmitButton(); return; }
+            if (chg.status === 'success') {
+                window.location.href = SUCCESS_BASE + encodeURIComponent(txRef);
+                return;
+            }
+            showWaiting(txRef, chg.display_text, chg.gateway_status);
+            if (chg.gateway_status !== 'send_otp') startStatusPolling(txRef);
+        })
+        .catch(function() { alert('Could not send MoMo prompt.'); resetSubmitButton(); });
+    })
+    .catch(function() {
+        alert('Something went wrong. Please try again.');
+        resetSubmitButton();
+    });
+}
+
+(function setupNameLookup() {
+    const input = document.getElementById('recipientInput');
+    const hint = document.getElementById('recipientNameHint');
+    if (!input || !hint) return;
+    let timer = null;
+    let lastKey = '';
+    function hideHint() { hint.classList.add('hidden'); hint.textContent = ''; }
+    function lookup() {
+        const phone = input.value.trim();
+        const network = (document.getElementById('selectedNetwork') || {}).value || selectedNet;
+        const digits = phone.replace(/\D/g, '');
+        if (digits.length < 10) { hideHint(); return; }
+        const key = digits + ':' + network;
+        if (key === lastKey) return;
+        lastKey = key;
+        fetch('/api/lookup-phone', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ phone: phone, network: network })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data && data.success && data.name) {
+                hint.textContent = 'Registered name: ' + data.name;
+                hint.classList.remove('hidden');
+            } else { hideHint(); }
+        })
+        .catch(function() { hideHint(); });
+    }
+    input.addEventListener('input', function() {
+        hideHint(); lastKey = '';
+        clearTimeout(timer);
+        timer = setTimeout(lookup, 700);
+    });
+    input.addEventListener('blur', lookup);
+})();
+</script>
+{% endblock %}

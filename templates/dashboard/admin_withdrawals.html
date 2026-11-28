@@ -1,0 +1,222 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Withdrawal Requests{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-6">Withdrawal Requests</h1>
+
+<!-- Withdrawal Notice -->
+<div class="glass-card rounded-2xl p-5 mb-6">
+    <h2 class="font-bold text-sm mb-3">📢 Withdrawal Notice <span class="text-xs font-normal text-slate-400 ml-1">Shown to agents & subagents on the withdrawal page</span></h2>
+    <form method="POST" action="{{ url_for('withdrawal.set_withdrawal_notice') }}" class="flex items-center gap-3">
+        <input type="text" name="notice" value="{{ withdrawal_notice }}"
+            placeholder="e.g. Withdrawals are processed every Monday and Friday..."
+            class="flex-1 px-4 py-2.5 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <button type="submit"
+            class="px-4 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 whitespace-nowrap" onclick="setButtonLoading(this)">
+            Save Notice
+        </button>
+        {% if withdrawal_notice %}
+        <a href="{{ url_for('withdrawal.set_withdrawal_notice') }}"
+            onclick="this.closest('form').querySelector('input').value=''; return false;"
+            class="px-4 py-2.5 bg-slate-100 text-slate-600 text-sm font-semibold rounded-xl hover:bg-slate-200 whitespace-nowrap"
+            title="Clear notice">Clear</a>
+        {% endif %}
+    </form>
+    {% if withdrawal_notice %}
+    <p class="text-xs text-amber-600 mt-2">⚠️ Active notice: "{{ withdrawal_notice }}"</p>
+    {% else %}
+    <p class="text-xs text-slate-400 mt-2">No active notice. Leave blank and save to clear.</p>
+    {% endif %}
+</div>
+
+<!-- Commission Transfer Limit -->
+<div class="glass-card rounded-2xl p-5 mb-6">
+    <h2 class="font-bold text-sm mb-3">💸 Commission → Wallet Transfer Limit <span class="text-xs font-normal text-slate-400 ml-1">Max amount agents can move from commission to top-up wallet per request. Set to 0 for no limit.</span></h2>
+    <form method="POST" action="{{ url_for('withdrawal.set_commission_transfer_limit') }}" class="flex items-center gap-3">
+        <div class="relative flex-1 max-w-xs">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">GH₵</span>
+            <input type="number" name="limit" value="{{ commission_transfer_limit }}" min="0" step="0.01"
+                placeholder="0 = no limit"
+                class="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        </div>
+        <button type="submit"
+            class="px-4 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-xl hover:bg-green-700 whitespace-nowrap" onclick="setButtonLoading(this)">
+            Save Limit
+        </button>
+    </form>
+    {% if commission_transfer_limit and commission_transfer_limit != '0' %}
+    <p class="text-xs text-green-600 mt-2">💸 Active limit: GH₵{{ commission_transfer_limit }} per transfer</p>
+    {% else %}
+    <p class="text-xs text-slate-400 mt-2">No limit set. Agents can transfer any amount up to their commission balance.</p>
+    {% endif %}
+</div>
+
+<!-- Withdrawal Limit -->
+<div class="glass-card rounded-2xl p-5 mb-6">
+    <h2 class="font-bold text-sm mb-3">🔒 Withdrawal Limit <span class="text-xs font-normal text-slate-400 ml-1">Maximum amount per withdrawal request. Set to 0 for no limit.</span></h2>
+    <form method="POST" action="{{ url_for('withdrawal.set_withdrawal_limit') }}" class="flex items-center gap-3">
+        <div class="relative flex-1 max-w-xs">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">GH₵</span>
+            <input type="number" name="limit" value="{{ withdrawal_limit }}" min="0" step="0.01"
+                placeholder="0 = no limit"
+                class="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        </div>
+        <button type="submit"
+            class="px-4 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 whitespace-nowrap">
+            Save Limit
+        </button>
+    </form>
+    {% if withdrawal_limit and withdrawal_limit != '0' %}
+    <p class="text-xs text-blue-600 mt-2">🔒 Active limit: GH₵{{ withdrawal_limit }} per withdrawal</p>
+    {% else %}
+    <p class="text-xs text-slate-400 mt-2">No limit set. Agents can withdraw any amount up to their balance.</p>
+    {% endif %}
+</div>
+
+<!-- Minimum Withdrawal -->
+<div class="glass-card rounded-2xl p-5 mb-6">
+    <h2 class="font-bold text-sm mb-3">⬇️ Minimum Withdrawal <span class="text-xs font-normal text-slate-400 ml-1">Minimum amount agents can request. Default is GH₵20.00.</span></h2>
+    <form method="POST" action="{{ url_for('withdrawal.set_withdrawal_min') }}" class="flex items-center gap-3">
+        <div class="relative flex-1 max-w-xs">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">GH₵</span>
+            <input type="number" name="min" value="{{ withdrawal_min }}" min="1" step="0.01"
+                placeholder="20.00"
+                class="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        </div>
+        <button type="submit"
+            class="px-4 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 whitespace-nowrap" onclick="setButtonLoading(this)">
+            Save Minimum
+        </button>
+    </form>
+    <p class="text-xs text-blue-600 mt-2">⬇️ Current minimum: GH₵{{ withdrawal_min }}</p>
+</div>
+
+<!-- Default Withdrawal Method Toggle -->
+<div class="glass-card rounded-2xl p-5 mb-6">
+    <h2 class="font-bold text-sm mb-3">⚙️ Default Withdrawal Method <span class="text-xs font-normal text-slate-400 ml-1">Default processor for new withdrawal requests.</span></h2>
+    <form method="POST" action="{{ url_for('withdrawal.set_withdrawal_method') }}" class="flex items-center gap-3">
+        <select name="withdrawal_method" class="px-4 py-2.5 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+            <option value="manual" {% if withdrawal_method == 'manual' %}selected{% endif %}>Manual</option>
+            <option value="paystack" {% if withdrawal_method == 'paystack' %}selected{% endif %}>Paystack</option>
+            <option value="datamart" {% if withdrawal_method == 'datamart' %}selected{% endif %}>DataMart</option>
+        </select>
+        <button type="submit"
+            class="px-4 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 whitespace-nowrap" onclick="setButtonLoading(this)">
+            Save Method
+        </button>
+    </form>
+    <p class="text-xs text-slate-500 mt-2">Current default: <strong class="text-slate-700">{{ withdrawal_method }}</strong></p>
+</div>
+
+<!-- Pending -->
+<div class="glass-card rounded-2xl overflow-hidden table-scroll mb-8">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="font-bold">Pending <span class="ml-2 bg-amber-100 text-amber-600 text-xs font-bold px-2 py-0.5 rounded-full">{{ pending|length }}</span></h2>
+    </div>
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50">
+            <tr>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">#</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">User</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">Amount</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">Network</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">Number</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">Date</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">Action</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for wr in pending %}
+            <tr class="hover:bg-slate-50">
+                <td class="px-6 py-4 text-slate-400 text-xs">#{{ wr.id }}</td>
+                <td class="px-6 py-4 font-semibold">{{ wr.user.username }}</td>
+                <td class="px-6 py-4 font-bold text-green-600">GH₵{{ '%.2f'|format(wr.amount|float) }}</td>
+                <td class="px-6 py-4">{{ wr.momo_network }}</td>
+                <td class="px-6 py-4 font-mono">{{ wr.momo_number }}</td>
+                <td class="px-6 py-4 text-slate-400 text-xs">{{ wr.created_at.strftime('%d %b %Y %H:%M') }}</td>
+                <td class="px-6 py-4">
+                    <div class="flex flex-wrap gap-2">
+                        <!-- Manual approve -->
+                        <form method="POST" action="{{ url_for('withdrawal.approve_withdrawal', wr_id=wr.id) }}">
+                            <input type="hidden" name="note" value="Payment sent manually via mobile money">
+                            <button type="submit"
+                                onclick="setButtonLoading(this)"
+                                class="px-3 py-1.5 bg-green-600 text-white text-xs font-semibold rounded-lg hover:bg-green-700 flex items-center gap-1">
+                                <i data-lucide="check" class="w-3 h-3"></i> Manual
+                            </button>
+                        </form>
+                        <!-- Paystack auto-transfer -->
+                        <form method="POST" action="{{ url_for('withdrawal.approve_paystack', wr_id=wr.id) }}">
+                            <button type="submit"
+                                onclick="if(confirm('Send GH₵{{ '%.2f'|format(wr.amount|float) }} to {{ wr.momo_number }} via Paystack?')){setButtonLoading(this);return true;}return false;"
+                                class="px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 flex items-center gap-1">
+                                <i data-lucide="zap" class="w-3 h-3"></i> Paystack
+                            </button>
+                        </form>
+                        <!-- DataMart auto-transfer -->
+                        <form method="POST" action="{{ url_for('withdrawal.approve_datamart', wr_id=wr.id) }}">
+                            <button type="submit"
+                                onclick="if(confirm('Send GH₵{{ '%.2f'|format(wr.amount|float) }} to {{ wr.momo_number }} via DataMart?')){setButtonLoading(this);return true;}return false;"
+                                class="px-3 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 flex items-center gap-1">
+                                <i data-lucide="send" class="w-3 h-3"></i> DataMart
+                            </button>
+                        </form>
+                        <!-- Reject -->
+                        <form method="POST" action="{{ url_for('withdrawal.reject_withdrawal', wr_id=wr.id) }}">
+                            <input type="hidden" name="note" value="Rejected by admin">
+                            <button type="submit"
+                                onclick="if(confirm('Reject and refund this withdrawal?')){setButtonLoading(this);return true;}return false;"
+                                class="px-3 py-1.5 bg-red-50 text-red-600 text-xs font-semibold rounded-lg hover:bg-red-100 border border-red-200">
+                                Reject
+                            </button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">No pending requests</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- History -->
+<div class="glass-card rounded-2xl overflow-hidden table-scroll overflow-x-auto">
+    <div class="px-6 py-4 border-b border-slate-100">
+        <h2 class="font-bold">Recent History</h2>
+    </div>
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50">
+            <tr>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">User</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">Amount</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">Number</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">Status</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">Note</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-500">Date</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for wr in history %}
+            <tr class="hover:bg-slate-50">
+                <td class="px-6 py-3 font-semibold">{{ wr.user.username }}</td>
+                <td class="px-6 py-3 font-bold">GH₵{{ '%.2f'|format(wr.amount|float) }}</td>
+                <td class="px-6 py-3 font-mono text-xs">{{ wr.momo_number }}</td>
+                <td class="px-6 py-3">
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                        {% if wr.status == 'approved' %}bg-green-100 text-green-600
+                        {% else %}bg-red-100 text-red-600{% endif %}">
+                        {{ wr.status }}
+                    </span>
+                </td>
+                <td class="px-6 py-3 text-slate-400 text-xs">{{ wr.note or '—' }}</td>
+                <td class="px-6 py-3 text-slate-400 text-xs">{{ wr.created_at.strftime('%d %b %Y %H:%M') }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">No history yet</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+

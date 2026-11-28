@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f1117">
+    <title>Dashboard | {{ storefront.name }}</title>
+    {% if storefront.logo_data %}<link rel="icon" type="{{ storefront.logo_mime }}" href="/storefront-assets/logo">{% endif %}
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { color-scheme: dark; --primary: {{ storefront.primary_color or '#0ea5e9' }}; --shop-sidebar: {{ storefront.sidebar_color or ('#ffffff' if storefront.theme_style == 'light' else '#11151e') }}; --shop-sidebar-text: {{ storefront.sidebar_text_color or ('#1e293b' if storefront.theme_style == 'light' else '#f1f5f9') }}; --shop-sidebar-brand: {{ storefront.sidebar_brand_color or ('#e8e1df' if storefront.theme_style == 'light' else '#1a202c') }}; --shop-sidebar-contact: {{ storefront.sidebar_contact_color or ('#f3e8df' if storefront.theme_style == 'light' else '#151923') }}; }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body { margin: 0; min-height: 100vh; background: #0f1117; color: #f1f5f9; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        a { color: inherit; }
+        .topbar { position: sticky; top: 0; z-index: 4; margin-left: 258px; border-bottom: 1px solid #252d3d; background: var(--shop-accent, #0a0d14ed); backdrop-filter: blur(14px); }
+        .nav { display: flex; width: calc(100% - 44px); min-height: 68px; align-items: center; justify-content: space-between; gap: 16px; margin: auto; }
+        .brand { display: flex; min-width: 0; align-items: center; gap: 11px; color: white; font-weight: 900; text-decoration: none; }
+        .brand-mark { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; overflow: hidden; border-radius: 13px; background: var(--primary); }
+        .brand-name { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+        .nav-links { display: none; }
+        .menu-button { display: inline-grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border: 1px solid #30394a; border-radius: 11px; background: #181c27; color: white; cursor: pointer; font-size: 21px; touch-action: manipulation; }
+        .nav-action { display: flex; min-width: 0; flex: 0 1 auto; align-items: center; gap: 10px; }
+        .button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 13px; border: 0; border-radius: 11px; background: var(--primary); color: white; cursor: pointer; font: inherit; font-size: 11px; font-weight: 900; text-decoration: none; }
+        .button.secondary { border: 1px solid #30394a; background: #181c27; color: #cbd5e1; }
+        main { width: auto; margin: 0 28px 0 286px; padding: 30px 0 58px; }
+        .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 6; display: flex; width: 258px; flex-direction: column; border-right: 1px solid #252d3d; background: var(--shop-sidebar); transition: transform .2s ease; }
+        .sidebar-brand { display: flex; min-height: 76px; align-items: center; gap: 11px; padding: 0 18px; border-bottom: 1px solid #252d3d; background: var(--shop-sidebar-brand); color: var(--shop-sidebar-text); font-size: 14px; font-weight: 900; text-decoration: none; }
+        .sidebar-links { display: grid; flex: 1; min-height: 0; align-content: start; gap: 4px; overflow-y: auto; padding: 12px; }
+        .sidebar-links a { display: flex; min-height: 40px; align-items: center; padding: 0 12px; border-radius: 10px; color: #94a3b8; font-size: 12px; font-weight: 750; text-decoration: none; }
+        .sidebar-links a:hover, .sidebar-links a[aria-current="page"] { background: color-mix(in srgb, var(--primary) 14%, #11151e); color: var(--primary); }
+        .sidebar-overlay { position: fixed; inset: 0; z-index: 5; display: none; background: #02061780; }
+        body.dashboard-sidebar-collapsed .sidebar { transform: translateX(-100%); }
+        body.dashboard-sidebar-collapsed .topbar { margin-left: 0; }
+        body.dashboard-sidebar-collapsed main { margin-left: 28px; }
+        .sidebar-contact { display: grid; gap: 8px; margin-top: auto; padding: 14px; border-top: 1px solid #252d3d; background: var(--shop-sidebar-contact); }
+        .sidebar-contact a { display: flex; min-height: 38px; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--shop-sidebar-text) 18%, transparent); border-radius: 10px; color: var(--shop-sidebar-text); font-size: 11px; font-weight: 800; text-decoration: none; }
+        .sidebar-contact a:hover { border-color: var(--primary); color: var(--primary); }
+        .menu-button:focus-visible, .sidebar-links a:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+        .heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+        .eyebrow { color: var(--primary); font-size: 10px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase; }
+        h1 { margin: 7px 0 3px; color: white; font-size: clamp(29px, 5vw, 40px); font-weight: 950; letter-spacing: -.055em; }
+        .subtitle { margin: 0; color: #64748b; font-size: 13px; }
+        .heading-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+        .flash { margin: 0 0 14px; padding: 12px 15px; border: 1px solid #1e5270; border-radius: 13px; background: #102b3b; color: #bae6fd; font-size: 13px; }
+        .flash[data-category="error"] { border-color: #71333b; background: #311a20; color: #fda4af; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 13px; }
+        .stat { position: relative; min-width: 0; overflow: hidden; padding: 18px; border: 1px solid #252d3d; border-radius: 18px; background: color-mix(in srgb, var(--primary) 3%, #181c27cc); transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+        .stat::after { position: absolute; top: -38px; right: -32px; width: 112px; height: 112px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 6%, transparent); content: ""; filter: blur(2px); }
+        .stat > * { position: relative; z-index: 1; }
+        .stat:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--primary) 45%, #252d3d); box-shadow: 0 14px 30px #02061730; }
+        .stat-label { color: #64748b; font-size: 10px; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
+        .stat-value { display: block; margin-top: 9px; color: white; font-size: clamp(22px, 3vw, 29px); font-weight: 950; letter-spacing: -.04em; }
+        .stat-note { display: block; margin-top: 5px; color: #64748b; font-size: 10px; }
+        .layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; align-items: start; gap: 17px; margin-top: 18px; }
+        .main-column, .side-column { display: grid; gap: 17px; min-width: 0; }
+        .panel { scroll-margin-top: 92px; padding: clamp(18px, 3vw, 25px); border: 1px solid #252d3d; border-radius: 19px; background: color-mix(in srgb, var(--primary) 2%, #181c27aa); transition: border-color .18s ease, box-shadow .18s ease; }
+        .panel:hover { border-color: color-mix(in srgb, var(--primary) 24%, #252d3d); box-shadow: 0 16px 38px #02061724; }
+        .panel-head { display: flex; align-items: start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+        h2 { margin: 0; color: white; font-size: 16px; font-weight: 900; letter-spacing: -.02em; }
+        .panel-note { margin: 5px 0 0; color: #64748b; font-size: 11px; line-height: 1.55; }
+        .balance { color: var(--primary); font-size: 20px; font-weight: 950; }
+        label { display: block; margin-top: 13px; color: #94a3b8; font-size: 10px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+        input, textarea, select { display: block; width: 100%; min-height: 42px; margin-top: 7px; padding: 9px 11px; border: 1px solid #30394a; border-radius: 10px; background: #0f1117; color: #f1f5f9; font: inherit; font-size: 12px; }
+        input[type="hidden"] { display: none; }
+        textarea { min-height: 85px; resize: vertical; }
+        input[type="color"] { min-height: 50px; padding: 5px; cursor: pointer; }
+        .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 11px; }
+        .color-settings { min-width: 0; margin: 0 0 18px; padding: 16px; border: 1px solid #30394a; background: #10141d; }
+        .color-settings legend { padding: 0 7px; color: #f1f5f9; font-size: 13px; font-weight: 900; letter-spacing: 0; text-transform: none; }
+        .color-settings p { margin: 5px 0 10px; color: #94a3b8; font-size: 11px; line-height: 1.5; }
+        .color-settings .field-grid { gap: 0 14px; }
+        .wide { grid-column: 1 / -1; }
+        button { font-family: inherit; }
+        .form-button { margin-top: 15px; }
+        .inline-form { display: flex; align-items: end; gap: 8px; }
+        .inline-form label { flex: 1; }
+        .item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-top: 1px solid #252d3d; }
+        .item:first-child { border-top: 0; }
+        .item-main { min-width: 0; }
+        .item-main strong { display: block; color: #e2e8f0; font-size: 12px; font-weight: 850; }
+        .item-meta { display: block; margin-top: 4px; color: #64748b; font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; }
+        .item-actions { display: flex; min-width: 0; flex: 0 1 auto; flex-wrap: wrap; gap: 7px; }
+        .small-button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--primary); color: white; cursor: pointer; font-size: 10px; font-weight: 900; }
+        .small-button.danger { background: #7f1d1d; }
+        .tag { display: inline-flex; padding: 5px 8px; border: 1px solid #30394a; border-radius: 8px; color: #cbd5e1; font-size: 9px; font-weight: 900; text-transform: uppercase; }
+        .tag.active, .tag.completed { border-color: #14532d; background: #102319; color: #86efac; }
+        .tag.pending, .tag.awaiting_payment, .tag.processing, .tag.on_hold { border-color: #713f12; background: #2a2117; color: #fcd34d; }
+        .tag.failed, .tag.rejected { border-color: #71333b; background: #311a20; color: #fda4af; }
+        .orders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .order-card { min-width: 0; padding: 14px; border: 1px solid #30394a; border-radius: 14px; background: #11151e80; }
+        .order-top { display: flex; align-items: start; justify-content: space-between; gap: 9px; }
+        .order-title { color: white; font-size: 12px; font-weight: 900; }
+        .order-ref { display: block; margin-top: 4px; color: #64748b; font-family: ui-monospace, monospace; font-size: 9px; overflow-wrap: anywhere; }
+        .order-detail { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #252d3d; color: #94a3b8; font-size: 10px; }
+        .order-detail strong { color: #e2e8f0; text-align: right; }
+        .empty { padding: 15px 0; color: #64748b; font-size: 12px; }
+        .button, .small-button { transition: transform .16s ease, filter .16s ease, border-color .16s ease; }
+        .button:hover, .small-button:hover { transform: translateY(-1px); filter: brightness(1.08); }
+        main > .heading { padding: 20px 22px; border: 1px solid color-mix(in srgb, var(--primary) 22%, #252d3d); border-radius: 20px; background: linear-gradient(115deg, color-mix(in srgb, var(--primary) 12%, #181c27), #181c27 60%); animation: dashboard-enter .4s ease both; }
+        .layout[data-page]:not([data-page="overview"]) { grid-template-columns: 1fr; }
+        .layout[data-page="orders"] .side-column,
+        .layout[data-page="all-orders"] .side-column,
+        .layout[data-page="order-status"] .side-column,
+        .layout[data-page="agents"] .side-column,
+        .layout[data-page="manage-users"] .side-column,
+        .layout[data-page="catalog"] .side-column,
+        .layout[data-page="bundle-status"] .side-column,
+        .layout[data-page="bundle-prices"] .side-column,
+        .layout[data-page="overview"] .side-column,
+        .layout[data-page="earnings"] .main-column,
+        .layout[data-page="withdrawals"] .main-column,
+        .layout[data-page="settings"] .main-column { display: none; }
+        .margin-form { display: flex; align-items: end; gap: 8px; }
+        .margin-form label { margin: 0; min-width: 100px; }
+        .agent-delete { margin-top: 8px; }
+        .wallet-topup-form { display: flex; align-items: end; gap: 8px; margin-top: 8px; }
+        .wallet-topup-form label { margin: 0; min-width: 150px; }
+        .network-status-row { align-items: center; }
+        .promo-list-title { margin: 24px 0 8px; }
+        .promo-code-value { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; }
+        .promo-generator-form { max-width: 500px; }
+        .promo-generator-form label { margin-top: 15px; color: #64748b; font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+        .promo-generator-form input, .promo-generator-form select { min-height: 48px; border-color: #dbe4f0; border-radius: 14px; background: #fff; color: #1e293b; font-size: 14px; }
+        .promo-generator-form .form-button { width: 100%; min-height: 56px; border-radius: 14px; font-size: 15px; }
+        .logout-form { display: inline; }
+        @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .side-column { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+        @media (max-width: 760px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.sidebar-open { transform: translateX(0); }
+            .sidebar-overlay.sidebar-open { display: block; }
+            .topbar { margin-left: 0; }
+            .nav { width: calc(100% - 24px); gap: 9px; }
+            .nav-action { max-width: calc(100vw - 130px); overflow-x: auto; scrollbar-width: none; }
+            .nav-action::-webkit-scrollbar { display: none; }
+            .nav-action > * { flex: 0 0 auto; }
+            body.dashboard-sidebar-collapsed main { margin-left: 18px; }
+            main { margin: 0 18px; padding-top: 24px; }
+            .heading { align-items: start; flex-direction: column; }
+            .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .side-column { grid-template-columns: 1fr; }
+            .orders { grid-template-columns: 1fr; }
+            .brand-name { max-width: 30vw; }
+            .item { align-items: stretch; flex-direction: column; gap: 9px; }
+            .item-actions { width: 100%; align-items: center; }
+            .item-actions > form { min-width: min(100%, 150px); }
+            .item-actions > form .small-button { width: 100%; min-height: 42px; }
+            .inline-form { align-items: stretch; flex-wrap: wrap; }
+            .inline-form label { min-width: 100%; }
+            .margin-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+            .margin-form label { min-width: 0; }
+            .margin-form .small-button { grid-column: 1 / -1; min-height: 42px; }
+            .wallet-topup-form { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; }
+            .wallet-topup-form label { min-width: 0; }
+            .wallet-topup-form .small-button { min-height: 42px; }
+            .panel-head { align-items: stretch; flex-direction: column; }
+            .panel-head > form, .panel-head > form .button { width: 100%; }
+            .order-top { flex-wrap: wrap; }
+        }
+        @media (max-width: 390px) {
+            .nav { width: calc(100% - 22px); }
+            .brand-name { max-width: 120px; font-size: 12px; }
+            .nav-action { gap: 5px; }
+            .nav-action .button { min-height: 40px; padding: 0 8px; font-size: 9px; }
+            .field-grid { grid-template-columns: 1fr; }
+            .wide { grid-column: auto; }
+        }
+        body[data-shop-style="light"] { color-scheme: light; color: #1e293b; }
+        body[data-shop-style="light"] .sidebar { border-color: #e2e8f0; }
+        body[data-shop-style="light"] .sidebar-brand { border-color: #e2e8f0; color: #1e293b; }
+        body[data-shop-style="light"] .sidebar-links a { color: #475569; }
+        body[data-shop-style="light"] .sidebar-links a:hover, body[data-shop-style="light"] .sidebar-links a[aria-current="page"] { background: color-mix(in srgb, var(--primary) 10%, white); color: var(--primary); }
+        body[data-shop-style="light"] .panel, body[data-shop-style="light"] .stat { border-color: #e2e8f0; background: color-mix(in srgb, var(--primary) 3%, #ffffffd9); }
+        body[data-shop-style="light"] .color-settings { border-color: #cbd5e1; background: #f8fafc; }
+        body[data-shop-style="light"] .color-settings legend { color: #0f172a; }
+        body[data-shop-style="light"] .color-settings p { color: #475569; }
+        body[data-shop-style="light"] .order-card { border-color: #e2e8f0; background: #ffffffa6; }
+        body[data-shop-style="light"] main > .heading { border-color: color-mix(in srgb, var(--primary) 20%, #e2e8f0); background: linear-gradient(115deg, color-mix(in srgb, var(--primary) 7%, #fff), #fff 65%); }
+        body[data-shop-style="light"] .stat:hover, body[data-shop-style="light"] .panel:hover { box-shadow: 0 14px 30px #0f172a12; }
+        body[data-shop-style="light"] h1, body[data-shop-style="light"] h2, body[data-shop-style="light"] .item-main strong, body[data-shop-style="light"] .order-title, body[data-shop-style="light"] .order-detail strong, body[data-shop-style="light"] .stat-value { color: #1e293b; }
+        body[data-shop-style="light"] .item, body[data-shop-style="light"] .order-detail { border-color: #e2e8f0; }
+        body[data-shop-style="light"] input:not([type="hidden"]), body[data-shop-style="light"] textarea, body[data-shop-style="light"] select { border-color: #cbd5e1; background: #fff; color: #1e293b; }
+        body[data-shop-style="light"] .button.secondary { border-color: #cbd5e1; background: #f1f5f9; color: #334155; }
+        .brand-mark { width: 40px; height: 40px; }
+        .logo-preview { width: 52px; height: 52px; padding: 4px; border: 1px solid #30394a; border-radius: 13px; background: #11151e; object-fit: contain; }
+        @keyframes dashboard-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+        {% include 'public/storefront_theme_overrides.html' %}
+        {% include 'public/_storefront_delivery_style.html' %}
+    </style>
+    {% include 'public/rounded_rectangles.html' %}
+</head>
+<body data-shop-style="{{ storefront.theme_style or 'dark' }}" data-dashboard-design="{{ storefront.dashboard_design or 'aurora' }}">
+<header class="topbar">
+    <nav class="nav">
+        <button class="menu-button" type="button" aria-label="Show dashboard sidebar" aria-controls="dashboardSidebar" aria-expanded="false" onclick="toggleDashboardMenu()">☰</button>
+        <a class="brand" href="/"><span class="brand-name">{{ storefront.name }}</span></a>
+        <div class="nav-action">
+            <form class="logout-form" method="post" action="/shop-style"><input type="hidden" name="form_token" value="{{ form_token }}"><button class="button secondary" type="submit">Switch to {{ 'light' if storefront.theme_style == 'dark' else 'dark' }} style</button></form>
+            <a class="button secondary" href="{{ bdoz_login_url }}">BDOZ Dashboard</a><a class="button secondary" href="/">View shop</a>
+            <form class="logout-form" method="post" action="/logout"><input type="hidden" name="form_token" value="{{ form_token }}"><button class="button" type="submit">Log out</button></form>
+        </div>
+    </nav>
+</header>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleDashboardMenu(false)"></div>
+<aside class="sidebar" id="dashboardSidebar" aria-label="Owner dashboard">
+    <a class="sidebar-brand" href="/"><span class="brand-mark">{% if storefront.logo_data %}<img class="brand-image" src="/storefront-assets/logo" alt="">{% else %}{{ storefront.name[:1]|upper }}{% endif %}</span>{{ storefront.name }}</a>
+    <nav class="sidebar-links">
+        {% for label, href, key in [
+            ('Dashboard', '/dashboard', 'overview'), ('Settings & colors', '/dashboard/settings', 'settings'),
+            ('Business flyers', '/dashboard/advertisements', 'advertisements'),
+            ('Manage Users', '/dashboard/manage-users', 'manage-users'),
+            ('Wallet Purchase', '/dashboard/all-orders', 'all-orders'), ('Withdrawals', '/dashboard/withdrawals', 'withdrawals'),
+            ('Audit Log', '/dashboard/audit-log', 'audit-log'), ('Analytics', '/dashboard/analytics', 'analytics'),
+            ('Order Status', '/dashboard/order-status', 'order-status'), ('Bundle Status', '/dashboard/bundle-status', 'bundle-status'),
+            ('Support Tickets', '/dashboard/support-tickets', 'support-tickets'), ('Announcements', '/dashboard/announcements', 'announcements'),
+            ('Promo Codes', '/dashboard/promo-codes', 'promo-codes'), ('Bundle Prices', '/dashboard/bundle-prices', 'bundle-prices'),
+            ('Bundle Catalog', '/dashboard/catalog', 'catalog')
+        ] %}
+        <a href="{{ href }}" {% if page == key %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+    {% if storefront.contact_email or storefront.whatsapp_number %}
+    <div class="sidebar-contact" aria-label="Shop contact channels">
+        {% if storefront.contact_email %}<a href="mailto:{{ storefront.contact_email }}"><span aria-hidden="true">✉</span>Email customers</a>{% endif %}
+        {% if storefront.whatsapp_number %}<a href="https://wa.me/{{ storefront.whatsapp_number }}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">◉</span>WhatsApp customers</a>{% endif %}
+    </div>
+    {% endif %}
+</aside>
+<main id="overview">
+    <div class="heading">
+        <div><span class="eyebrow">Store management</span><h1>{{ {'overview':'Dashboard','manage-users':'Manage Users','all-orders':'Wallet Purchase','withdrawals':'Withdrawals','audit-log':'Audit Log','order-status':'Order Status','bundle-status':'Bundle Status','support-tickets':'Support Tickets','promo-codes':'Promo Codes','bundle-prices':'Bundle Prices'}.get(page, page|title) }}</h1><p class="subtitle">Manage {{ storefront.name }} from your shop workspace.</p></div>
+        <div class="heading-actions"><a class="button secondary" href="/dashboard/settings">Shop colors &amp; design</a><a class="button secondary" href="/dashboard/catalog">Manage bundles</a><a class="button" href="/dashboard/agents">Manage agents</a></div>
+    </div>
+    {% for category, message in get_flashed_messages(with_categories=true) %}<div class="flash" data-category="{{ category }}" role="status">{{ message }}</div>{% endfor %}
+
+    {% if page == 'overview' %}
+    {% include 'public/_storefront_dashboard_tracker.html' %}
+    <section class="stats" aria-label="Shop overview">
+        <article class="stat"><span class="stat-label">Storefront wallet</span><strong class="stat-value">GH₵{{ '%.2f'|format(shop_wallet.balance if shop_wallet else 0) }}</strong><span class="stat-note">Shop earnings available for payout</span></article>
+        <article class="stat"><span class="stat-label">BDOZ wallet</span><strong class="stat-value">GH₵{{ '%.2f'|format(bdoz_wallet_balance) }}</strong><span class="stat-note">Your BDOZ top-up balance</span></article>
+        <article class="stat"><span class="stat-label">Total orders</span><strong class="stat-value">{{ analytics.orders }}</strong><span class="stat-note">Latest shop activity</span></article>
+        <article class="stat"><span class="stat-label">Shop agents</span><strong class="stat-value">{{ agents|selectattr('status', 'equalto', 'active')|list|length }}</strong><span class="stat-note">{{ agents|selectattr('status', 'equalto', 'pending')|list|length }} pending approval</span></article>
+        <article class="stat"><span class="stat-label">Available bundles</span><strong class="stat-value">{{ available_bundles|selectattr('selected')|list|length }}</strong><span class="stat-note">In your shop catalog</span></article>
+    </section>
+    {% endif %}
+
+    <div class="layout" data-page="{{ page }}">
+        <div class="main-column">
+            {% if page in ('overview', 'orders', 'all-orders', 'order-status') %}
+            <section class="panel" id="orders">
+                <div class="panel-head"><div><h2>{{ 'Wallet Purchase' if page == 'all-orders' else 'Recent orders' }}</h2><p class="panel-note">Order history includes customer and owner purchases.</p></div><a class="button secondary" href="/">Open shop</a></div>
+                {% if page == 'all-orders' %}
+                <div class="item" style="display:block;margin-bottom:20px">
+                    <h2>Place an order</h2>
+                    <p class="panel-note">Buy a bundle for a recipient using your BDOZ wallet or Paystack. Paystack may add a processing fee. Owner orders do not add earnings to the shop wallet.</p>
+                    <form method="post" action="/dashboard/orders/place">
+                        <input type="hidden" name="form_token" value="{{ form_token }}">
+                        <label>Bundle
+                            <select name="bundle" required>
+                                <option value="">Select an available shop bundle</option>
+                                {% for bundle in available_bundles if bundle.selected %}
+                                <option value="{{ bundle.network }}|{{ bundle.volume }}" {% if not bundle.available %}disabled{% endif %}>
+                                    {{ bundle.network }} · {{ bundle.volume }} · GH₵{{ '%.2f'|format(bundle.cost) }}{% if not bundle.available %} · Out of stock{% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <label>Recipient number<input type="tel" name="recipient" inputmode="numeric" pattern="0[0-9]{9}" maxlength="10" required placeholder="0241234567"></label>
+                        <label>Payment method
+                            <select name="payment_method" required>
+                                <option value="wallet">BDOZ wallet · GH₵{{ '%.2f'|format(bdoz_wallet_balance) }} available</option>
+                                <option value="paystack">Paystack · card checkout</option>
+                            </select>
+                        </label>
+                        <button class="button form-button" type="submit">Place order</button>
+                    </form>
+                </div>
+                {% endif %}
+                {% if orders %}
+                <div class="orders">
+                    {% for order in (orders[:6] if page == 'overview' else orders) %}
+                    <article class="order-card">
+                        <div class="order-top"><div><div class="order-title">{{ order.network }} · {{ order.volume }}</div><span class="order-ref">{{ order.reference }}</span></div><span class="tag {{ order.status }}">{{ order.status|replace('_', ' ')|title }}</span></div>
+                        <div class="order-detail"><span>Recipient</span><strong>{{ order.recipient }}</strong></div>
+                        <div class="order-detail"><span>Sold by</span><strong>{{ order.agent.display_name if order.agent else 'Store owner' }}</strong></div>
+                        <div class="order-detail"><span>Payment</span><strong>{{ order.payment_status|replace('_', ' ')|title }}</strong></div>
+                        {% if order.payment_mode in ('owner_wallet', 'owner_paystack') %}
+                        <div class="order-detail"><span>Owner order / payment</span><strong>GH₵{{ '%.2f'|format(order.amount) }} · {{ order.payment_mode|replace('owner_', '')|title }}</strong></div>
+                        {% else %}
+                        <div class="order-detail"><span>Sale / earning</span><strong>GH₵{{ '%.2f'|format(order.amount) }} / GH₵{{ '%.2f'|format(order.shop_earning) }}</strong></div>
+                        {% endif %}
+                        {% if order.payment_status == 'refund_required' %}<div class="item-meta">Refund action needed.</div>{% endif %}
+                        {% if order.id in owner_order_messages %}<div class="item-meta">{{ owner_order_messages[order.id] }}</div>{% endif %}
+                        {% if order.id in owner_retry_ids %}
+                        <form method="post" action="/dashboard/orders/{{ order.id }}/retry" onsubmit="this.querySelector('button').disabled=true">
+                            <input type="hidden" name="form_token" value="{{ form_token }}">
+                            <button class="small-button" type="submit">{% if order.payment_status == 'refund_required' %}Retry delivery (paid){% else %}Retry failed order{% endif %}</button>
+                        </form>
+                        {% endif %}
+                    </article>
+                    {% endfor %}
+                </div>
+                {% else %}<p class="empty">Orders will appear here after customers make a purchase.</p>{% endif %}
+                {% if page == 'all-orders' and order_pages > 1 %}
+                <nav class="item-actions" aria-label="Order pages">
+                    {% if order_page > 1 %}<a class="button secondary" href="/dashboard/all-orders?page={{ order_page - 1 }}">Previous</a>{% endif %}
+                    <span class="item-meta">Page {{ order_page }} of {{ order_pages }}</span>
+                    {% if order_page < order_pages %}<a class="button secondary" href="/dashboard/all-orders?page={{ order_page + 1 }}">Next</a>{% endif %}
+                </nav>
+                {% endif %}
+                {% if page == 'overview' %}<a class="button secondary" href="/dashboard/all-orders">Wallet Purchase · View {{ analytics.orders }} orders</a>{% endif %}
+            </section>
+            {% endif %}
+
+            {% if page in ('agents', 'manage-users') %}
+            <section class="panel" id="agents">
+                <div class="panel-head"><div><h2>Shop agents</h2><p class="panel-note">Review membership and open agent storefronts.</p></div><a class="button secondary" href="/signup">Join link</a></div>
+                {% if agents %}
+                    {% for agent in agents %}
+                    <article class="item">
+                        <div class="item-main">
+                            <strong>{{ agent.display_name }}</strong>
+                            <span class="item-meta">{{ agent.email }} · {{ agent.phone or 'No phone added' }} · Prepaid GH₵{{ '%.2f'|format(agent.wallet.prepaid_balance if agent.wallet else 0) }}</span>
+                            {% if agent.status == 'active' %}<a class="item-meta" href="/buy/{{ agent.path_slug }}">Open /buy/{{ agent.path_slug }}</a>{% endif %}
+                            {% if agent.review_reason %}<span class="item-meta">{{ agent.review_reason }}</span>{% endif %}
+                        </div>
+                        <div class="item-actions"><span class="tag {{ agent.status }}">{{ agent.status|title }}</span>
+                            {% if agent.status in ('pending', 'rejected') %}
+                            <form method="post" action="/agents/{{ agent.id }}/review"><input type="hidden" name="form_token" value="{{ form_token }}"><button class="small-button" name="decision" value="approve" type="submit">Approve</button></form>
+                            {% endif %}
+                            {% if agent.status == 'pending' %}
+                            <form method="post" action="/agents/{{ agent.id }}/review" class="inline-form"><input type="hidden" name="form_token" value="{{ form_token }}"><input name="reason" required maxlength="500" placeholder="Reason to decline"><button class="small-button danger" name="decision" value="reject" type="submit">Decline</button></form>
+                            {% endif %}
+                            {% if agent.status != 'deleted' %}
+                            <form method="post" action="/agents/{{ agent.id }}/delete" class="agent-delete" onsubmit="return confirm('Remove this agent access? Existing order records will remain.');"><input type="hidden" name="form_token" value="{{ form_token }}"><button class="small-button danger" type="submit">Delete agent</button></form>
+                            {% endif %}
+                            {% if agent.status == 'active' %}
+                            <form method="post" action="/agents/{{ agent.id }}/wallet/topup" class="wallet-topup-form"><input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="reference" value="{{ agent_topup_references[agent.id] }}"><label>Manual prepaid top-up<input type="number" name="amount" min="0.01" step="0.01" required placeholder="Amount"></label><button class="small-button" type="submit">Add funds</button></form>
+                            {% endif %}
+                        </div>
+                    </article>
+                    {% endfor %}
+                {% else %}<p class="empty">New agent requests will appear here.</p>{% endif %}
+            </section>
+            {% endif %}
+
+            {% if page == 'catalog' %}
+            <section class="panel" id="catalog">
+                <div class="panel-head"><div><h2>Bundle catalog</h2><p class="panel-note">Choose which bundles your agents can sell.</p></div>
+                    {% if available_bundles %}
+                    <form method="post" action="/catalog"><input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="action" value="add_all"><button class="button" type="submit">Add all available bundles</button></form>
+                    {% endif %}
+                </div>
+                {% if available_bundles %}
+                    {% for bundle in available_bundles %}
+                    <article class="item">
+                        <div class="item-main"><strong>{{ bundle.network }} · {{ bundle.volume }}</strong><span class="item-meta">BDOZ base GH₵{{ '%.2f'|format(bundle.cost) }}{% if bundle.selected %} · In catalog{% endif %}</span></div>
+                        {% if bundle.selected %}
+                        <form method="post" action="/catalog"><input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="network" value="{{ bundle.network }}"><input type="hidden" name="volume" value="{{ bundle.volume }}"><button class="small-button danger" name="action" value="remove" type="submit">Remove bundle</button></form>
+                        {% else %}
+                        <form method="post" action="/catalog"><input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="network" value="{{ bundle.network }}"><input type="hidden" name="volume" value="{{ bundle.volume }}"><button class="small-button" name="action" value="add" type="submit">Add bundle</button></form>
+                        {% endif %}
+                    </article>
+                    {% endfor %}
+                {% else %}<p class="empty">No bundles are available right now.</p>{% endif %}
+            </section>
+            {% endif %}
+
+            {% if page == 'bundle-status' %}
+            <section class="panel" id="bundle-status">
+                <div class="panel-head"><div><h2>Network availability</h2><p class="panel-note">Mark a network out of stock when customers should not be able to place orders. The storefront keeps its plans visible with an out-of-stock tag.</p></div></div>
+                {% for network, available in network_statuses.items() %}
+                <article class="item network-status-row">
+                    <div class="item-main"><strong>{{ network }}</strong><span class="item-meta">Customers {% if available %}can place orders on this network{% else %}will see this network marked out of stock{% endif %}.</span></div>
+                    <div class="item-actions"><span class="tag {{ 'active' if available else 'failed' }}">{{ 'Available' if available else 'Out of stock' }}</span>
+                        <form method="post" action="/bundle-status"><input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="network" value="{{ network }}"><button class="small-button {{ 'danger' if available else '' }}" name="available" value="{{ '0' if available else '1' }}" type="submit">{{ 'Mark out of stock' if available else 'Mark available' }}</button></form>
+                    </div>
+                </article>
+                {% endfor %}
+            </section>
+            {% endif %}
+
+            {% if page == 'bundle-prices' %}
+            <section class="panel" id="bundle-prices">
+                <div class="panel-head"><div><h2>Bundle prices</h2><p class="panel-note">Set wholesale prices for agents and the suggested customer price. Prices cannot be below the BDOZ API price. Update any saved prices below it to resume sales.</p></div></div>
+                {% for bundle in available_bundles if bundle.selected %}
+                <article class="item">
+                    <div class="item-main"><strong>{{ bundle.network }} · {{ bundle.volume }}</strong><span class="item-meta">BDOZ API price GH₵{{ '%.2f'|format(bundle.cost) }}</span></div>
+                    <form method="post" action="/catalog" class="margin-form"><input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="network" value="{{ bundle.network }}"><input type="hidden" name="volume" value="{{ bundle.volume }}"><input type="hidden" name="action" value="set_prices"><label>Agent price<input type="number" name="agent_price" step="0.01" min="{{ '%.2f'|format(bundle.cost) }}" value="{{ '%.2f'|format(bundle.agent_price) }}" required></label><label>Customer price<input type="number" name="customer_price" step="0.01" min="{{ '%.2f'|format(bundle.agent_price) }}" value="{{ '%.2f'|format(bundle.customer_price) }}" required></label><button class="small-button" type="submit">Save prices</button></form>
+                </article>
+                {% else %}<p class="empty">Add bundles to your catalog before setting their prices. <a href="/dashboard/catalog">Manage bundle catalog</a></p>{% endfor %}
+            </section>
+            {% endif %}
+
+            {% if page == 'analytics' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Shop analytics</h2><p class="panel-note">Summary of customer orders and the margin split for completed deliveries.</p></div></div>
+                <div class="stats">
+                    <article class="stat"><span class="stat-label">All orders</span><strong class="stat-value">{{ analytics.orders }}</strong></article>
+                    <article class="stat"><span class="stat-label">Completed</span><strong class="stat-value">{{ analytics.completed }}</strong></article>
+                    <article class="stat"><span class="stat-label">In progress</span><strong class="stat-value">{{ analytics.pending }}</strong></article>
+                    <article class="stat"><span class="stat-label">Paid sales</span><strong class="stat-value">GH₵{{ '%.2f'|format(analytics.sales) }}</strong></article>
+                    <article class="stat"><span class="stat-label">Completed customer sales</span><strong class="stat-value">GH₵{{ '%.2f'|format(analytics.completed_sales) }}</strong></article>
+                    <article class="stat"><span class="stat-label">Owner margin</span><strong class="stat-value">GH₵{{ '%.2f'|format(analytics.owner_earnings) }}</strong></article>
+                    <article class="stat"><span class="stat-label">Agent margin</span><strong class="stat-value">GH₵{{ '%.2f'|format(analytics.agent_earnings) }}</strong></article>
+                </div>
+            </section>
+            <section class="panel">
+                <div class="panel-head"><div><h2>Popular bundles</h2><p class="panel-note">Completed customer sales, all time.</p></div></div>
+                {% for bundle in popular_bundles %}
+                <article class="item"><div class="order-top"><strong>{{ bundle.network }} · {{ bundle.volume }}</strong><span>{{ bundle.count }} completed</span></div></article>
+                {% else %}<p class="empty">No completed customer sales yet.</p>{% endfor %}
+            </section>
+            <section class="panel">
+                <div class="panel-head"><div><h2>Agent performance</h2><p class="panel-note">Completed customer sales and earned agent margin, all time.</p></div></div>
+                {% for performance in agent_performance %}
+                <article class="item"><div class="order-top"><strong>{{ performance.display_name }}</strong><span>{{ performance.count }} completed</span></div><div class="item-meta">Sales GH₵{{ '%.2f'|format(performance.sales) }} · Agent margin GH₵{{ '%.2f'|format(performance.earnings) }}</div></article>
+                {% else %}<p class="empty">No completed agent sales yet.</p>{% endfor %}
+            </section>
+            {% endif %}
+
+            {% if page == 'order-status' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Order status summary</h2><p class="panel-note">Counts for customer orders in this shop.</p></div></div>
+                {% for status, count in order_statuses %}<article class="item"><div class="order-top"><strong>{{ status|replace('_', ' ')|title }}</strong><span>{{ count }}</span></div></article>{% else %}<p class="empty">No customer orders yet.</p>{% endfor %}
+            </section>
+            {% endif %}
+
+            {% if page == 'audit-log' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Shop audit log</h2><p class="panel-note">Recent owner and agent actions recorded for this storefront.</p></div></div>
+                {% for event in audit_events %}<article class="item"><div class="order-top"><strong>{{ event.action|replace('_', ' ')|title }}</strong><span>{{ event.created_at.strftime('%Y-%m-%d %H:%M') }}</span></div><div class="item-meta">{{ event.actor_type|title }}{% if event.actor_type == 'agent' %} #{{ event.actor_id }}{% endif %} · {{ event.details or '' }}</div></article>{% else %}<p class="empty">No shop activity has been recorded yet.</p>{% endfor %}
+            </section>
+            {% endif %}
+
+            {% if page == 'support-tickets' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Support tickets</h2><p class="panel-note">Respond to questions sent by your shop agents.</p></div></div>
+                {% for ticket in support_tickets %}
+                <article class="item">
+                    <div class="order-top"><strong>{{ ticket.subject }} · {{ ticket.agent.display_name }}</strong><span class="tag {{ ticket.status }}">{{ ticket.status|title }}</span></div>
+                    <p class="panel-note">{{ ticket.message }}</p>
+                    {% if ticket.owner_response %}<p class="panel-note"><strong>Your response:</strong> {{ ticket.owner_response }}</p>{% endif %}
+                    <form method="post" action="/support/tickets/{{ ticket.id }}/reply">
+                        <input type="hidden" name="form_token" value="{{ form_token }}">
+                        <label>Response<textarea name="owner_response" rows="2" maxlength="5000" placeholder="Write an update or resolution"></textarea></label>
+                        <button class="small-button" name="action" value="reply" type="submit">Reply</button>
+                        <button class="small-button" name="action" value="resolve" type="submit">Resolve</button>
+                    </form>
+                </article>
+                {% else %}<p class="empty">No agent support tickets.</p>{% endfor %}
+            </section>
+            {% endif %}
+
+            {% if page == 'announcements' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Announcements</h2><p class="panel-note">Share updates with every active agent in your shop.</p></div></div>
+                <form method="post" action="/announcements">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <label>Title<input name="title" maxlength="160" required></label>
+                    <label>Message<textarea name="body" rows="4" maxlength="3000" required></textarea></label>
+                    <button class="button form-button" type="submit">Post announcement</button>
+                </form>
+                {% for announcement in announcements %}<article class="item"><strong>{{ announcement.title }}</strong><p class="panel-note">{{ announcement.body }}</p><span class="item-meta">{{ announcement.created_at.strftime('%Y-%m-%d %H:%M') }}</span></article>{% else %}<p class="empty">No announcements yet.</p>{% endfor %}
+            </section>
+            {% endif %}
+
+            {% if page == 'promo-codes' %}
+            <section class="panel">
+                <div class="panel-head"><div><h2>Generate codes</h2><p class="panel-note">Create free data-bundle codes for shop agents to redeem from Claim Promo.</p></div></div>
+                <form method="post" action="/promo-codes" class="promo-generator-form">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <label>Network<select name="network" required><option value="MTN">MTN</option><option value="AT">AT</option><option value="TEL">Telecel</option></select></label>
+                    <label>Volume (e.g. 1GB)<input name="volume" maxlength="20" required placeholder="1GB"></label>
+                    <label>Max uses per code<input name="max_uses" type="number" value="1" min="1" max="100" required></label>
+                    <label>Number of codes<input name="count" type="number" value="1" min="1" max="50" required></label>
+                    <label>Expires on (optional)<input name="expires_at" type="date"></label>
+                    <button class="button form-button" type="submit">Generate</button>
+                </form>
+                <h2 class="promo-list-title">Generated codes</h2>
+                {% for promo in promo_codes %}
+                <article class="item">
+                    <div class="order-top"><strong class="promo-code-value">{{ promo.code }}</strong><span class="tag {{ 'active' if promo.is_valid else 'failed' }}">{{ 'Active' if promo.is_valid else 'Inactive' }}</span></div>
+                    <div class="item-meta">{{ promo.network }} · {{ promo.volume }} · {{ promo.uses }}/{{ promo.max_uses }} uses{% if promo.expires_at %} · Expires {{ promo.expires_at.strftime('%d %b %Y') }}{% endif %}</div>
+                    {% if promo.is_active %}<form method="post" action="/promo-codes"><input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="action" value="deactivate"><input type="hidden" name="code_id" value="{{ promo.id }}"><button class="small-button danger" type="submit">Disable code</button></form>{% endif %}
+                </article>
+                {% else %}<p class="empty">No promo codes have been generated yet.</p>{% endfor %}
+            </section>
+            {% endif %}
+
+        </div>
+
+        <aside class="side-column">
+            {% if page in ('earnings', 'withdrawals') %}
+            <section class="panel" id="earnings">
+                <div class="panel-head"><div><h2>Shop earnings</h2><p class="panel-note">Available balance</p></div></div>
+                <div class="balance">GH₵{{ '%.2f'|format(shop_wallet.balance if shop_wallet else 0) }}</div>
+                <p class="panel-note">Payout requests are reviewed and paid manually.</p>
+                <form method="post" action="/payouts/request">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <label>Amount to withdraw<input type="number" name="amount" step="0.01" min="0.01" max="{{ '%.2f'|format(shop_wallet.balance if shop_wallet else 0) }}" required></label>
+                    <label>MoMo number<input name="momo_number" type="tel" inputmode="numeric" maxlength="15" required placeholder="0241234567"></label>
+                    <label>Network<select name="momo_network" required><option value="">Select network</option><option value="MTN">MTN</option><option value="AT">AT</option><option value="TEL">Telecel</option></select></label>
+                    <button class="button form-button" type="submit">Request payout</button>
+                </form>
+                <h2 style="margin-top:24px">Payout requests</h2>
+                {% if payout_requests %}
+                    {% for payout in payout_requests %}
+                    <article class="item">
+                        <div class="item-main"><strong>GH₵{{ '%.2f'|format(payout.amount) }}</strong><span class="item-meta">{{ payout.reference }} · {{ payout.momo_network }} {{ payout.momo_number }}</span><span class="item-meta">{{ payout.status|title }}{% if payout.payment_reference %} · {{ payout.payment_reference }}{% endif %}</span></div>
+                        {% if payout.status == 'pending' %}<form method="post" action="/payouts/{{ payout.id }}/cancel"><input type="hidden" name="form_token" value="{{ form_token }}"><button class="small-button danger" type="submit">Cancel</button></form>{% endif %}
+                    </article>
+                    {% endfor %}
+                {% else %}<p class="empty">No payout requests yet.</p>{% endif %}
+                <h2 style="margin-top:24px">Agent withdrawals</h2>
+                {% for payout in agent_payout_requests %}
+                <article class="item">
+                    <div class="item-main"><strong>{{ payout.agent.display_name }} · GH₵{{ '%.2f'|format(payout.amount) }}</strong><span class="item-meta">{{ payout.reference }} · {{ payout.momo_network }} {{ payout.momo_number }} · {{ payout.status|title }}</span><span class="item-meta">Handler: {{ payout.handler|title }}{% if payout.payment_reference %} · {{ payout.payment_reference }}{% endif %}{% if payout.review_note %} · {{ payout.review_note }}{% endif %}</span></div>
+                    {% if payout.status == 'pending' and payout.handler == 'owner' %}
+                    <div class="item-actions">
+                        <form method="post" action="/agent-payouts/{{ payout.id }}/review"><input type="hidden" name="form_token" value="{{ form_token }}"><input name="payment_reference" maxlength="100" placeholder="External payment reference" required><button class="small-button" name="decision" value="paid" type="submit">Record as paid</button></form>
+                        <form method="post" action="/agent-payouts/{{ payout.id }}/review"><input type="hidden" name="form_token" value="{{ form_token }}"><input name="reason" maxlength="500" placeholder="Reason for rejection" required><button class="small-button danger" name="decision" value="reject" type="submit">Reject</button></form>
+                    </div>
+                    {% endif %}
+                </article>
+                {% else %}<p class="empty">No shop-agent withdrawal requests.</p>{% endfor %}
+            </section>
+            {% endif %}
+
+            {% if page == 'settings' %}
+            <section class="panel" id="settings">
+                <div class="panel-head"><div><h2>Shop settings</h2><p class="panel-note">Customize how customers see your store.</p></div></div>
+                <form method="post" action="/dashboard/settings" enctype="multipart/form-data">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <fieldset class="color-settings">
+                        <legend>Shop colors</legend>
+                        <p>Select any color swatch to customize your storefront. Sidebar sections can have their own background colors, independent of the main sidebar.</p>
+                        <div class="field-grid">
+                            <label>Main color<input type="color" name="primary_color" required value="{{ storefront.primary_color or '#2563eb' }}"></label>
+                            <label>Header color<input type="color" name="accent_color" required value="{{ storefront.accent_color or '#0f172a' }}"></label>
+                            <label>Sidebar background<input type="color" name="sidebar_color" required value="{{ storefront.sidebar_color or ('#ffffff' if storefront.theme_style == 'light' else '#11151e') }}"></label>
+                            <label>Sidebar text<input type="color" name="sidebar_text_color" required value="{{ storefront.sidebar_text_color or ('#1e293b' if storefront.theme_style == 'light' else '#f1f5f9') }}"></label>
+                            <label>Shop name area<input type="color" name="sidebar_brand_color" required value="{{ storefront.sidebar_brand_color or ('#e8e1df' if storefront.theme_style == 'light' else '#1a202c') }}"></label>
+                            <label>Email and WhatsApp area<input type="color" name="sidebar_contact_color" required value="{{ storefront.sidebar_contact_color or ('#f3e8df' if storefront.theme_style == 'light' else '#151923') }}"></label>
+                            <label class="wide">Shop page background<input type="color" name="background_color" required value="{{ storefront.background_color or ('#f1f5f9' if storefront.theme_style == 'light' else '#0f1117') }}"></label>
+                        </div>
+                    </fieldset>
+                    <label class="wide">Shop name<input name="shop_name" required maxlength="120" value="{{ storefront.name }}"></label>
+                    <label class="wide">Tagline<input name="tagline" maxlength="160" value="{{ storefront.tagline or '' }}" placeholder="A short message for customers"></label>
+                    <label class="wide">Description<textarea name="description" rows="3" maxlength="2000">{{ storefront.description or '' }}</textarea></label>
+                    <label class="wide">Landing page headline<input name="landing_title" maxlength="160" value="{{ storefront.landing_title or '' }}" placeholder="Stay connected. Choose your plan."></label>
+                    <label class="wide">Landing page subtitle<input name="landing_subtitle" maxlength="240" value="{{ storefront.landing_subtitle or '' }}" placeholder="A short introduction to your shop"></label>
+                    <div class="field-grid">
+                        <label>Email contact link<input type="email" name="contact_email" maxlength="254" value="{{ storefront.contact_email or '' }}" placeholder="support@example.com"></label>
+                        <label>WhatsApp contact number<input type="tel" name="whatsapp_number" maxlength="30" value="{{ storefront.whatsapp_number or '' }}" placeholder="+233 24 123 4567"></label>
+                    </div>
+                    <label class="wide">Site logo (PNG, JPEG, or WebP; up to 5 MB)<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
+                    {% if storefront.logo_data %}
+                    <div class="item wide"><div class="item-main"><strong>Current logo</strong><span class="item-meta">Displayed across your shop pages and in the browser tab.</span></div><img class="logo-preview" src="/storefront-assets/logo" alt="Current shop logo"><label style="margin:0"><input type="checkbox" name="remove_logo" value="1" style="display:inline;width:auto;min-height:auto;margin:0 6px 0 0">Remove logo</label></div>
+                    {% endif %}
+                    <label class="wide">Shop style<select name="theme_style"><option value="dark" {% if storefront.theme_style != 'light' %}selected{% endif %}>Midnight dark</option><option value="light" {% if storefront.theme_style == 'light' %}selected{% endif %}>Clean light</option></select></label>
+                    <label class="wide">Landing page design<select name="landing_design"><option value="aurora" {% if storefront.landing_design == 'aurora' %}selected{% endif %}>Aurora glow</option><option value="spotlight" {% if storefront.landing_design == 'spotlight' %}selected{% endif %}>Centered spotlight</option><option value="minimal" {% if storefront.landing_design == 'minimal' %}selected{% endif %}>Minimal clean</option></select></label>
+                    <label class="wide">Dashboard design<select name="dashboard_design"><option value="aurora" {% if storefront.dashboard_design == 'aurora' %}selected{% endif %}>Aurora cards</option><option value="clean" {% if storefront.dashboard_design == 'clean' %}selected{% endif %}>Clean workspace</option><option value="compact" {% if storefront.dashboard_design == 'compact' %}selected{% endif %}>Compact workspace</option></select></label>
+                    <label class="wide">Agent payout handling<select name="agent_payout_handler"><option value="owner" {% if storefront.agent_payout_handler != 'admin' %}selected{% endif %}>Shop owner reviews and pays agents</option><option value="admin" {% if storefront.agent_payout_handler == 'admin' %}selected{% endif %}>BDOZ administrators review and pay agents</option></select></label>
+                    <button class="button form-button" type="submit">Save shop design</button>
+                </form>
+            </section>
+            <section class="panel">
+                <div class="panel-head"><div><h2>Reset BDOZ password</h2><p class="panel-note">Change the password used to log in as this shop owner.</p></div></div>
+                <form method="post" action="/account/password">
+                    <input type="hidden" name="form_token" value="{{ form_token }}">
+                    <label class="wide">Current password<input type="password" name="current_password" required autocomplete="current-password"></label>
+                    <label class="wide">New password<input type="password" name="new_password" required minlength="10" autocomplete="new-password"></label>
+                    <label class="wide">Confirm new password<input type="password" name="confirm_password" required minlength="10" autocomplete="new-password"></label>
+                    <button class="button form-button" type="submit">Update password</button>
+                </form>
+            </section>
+            {% endif %}
+        </aside>
+    </div>
+</main>
+<script>
+function toggleDashboardMenu(forceOpen) {
+    const sidebar = document.getElementById('dashboardSidebar');
+    const overlay = document.getElementById('sidebarOverlay');
+    const button = document.querySelector('.menu-button');
+    const mobile = window.matchMedia('(max-width: 760px)').matches;
+    const currentlyOpen = mobile
+        ? sidebar.classList.contains('sidebar-open')
+        : !document.body.classList.contains('dashboard-sidebar-collapsed');
+    const open = typeof forceOpen === 'boolean' ? forceOpen : !currentlyOpen;
+    sidebar.classList.toggle('sidebar-open', mobile && open);
+    document.body.classList.toggle('dashboard-sidebar-collapsed', !mobile && !open);
+    overlay.classList.toggle('sidebar-open', mobile && open);
+    button.setAttribute('aria-expanded', String(open));
+    button.setAttribute('aria-label', open ? 'Hide dashboard sidebar' : 'Show dashboard sidebar');
+}
+toggleDashboardMenu(!window.matchMedia('(max-width: 760px)').matches);
+window.matchMedia('(max-width: 760px)').addEventListener('change', function(event) {
+    toggleDashboardMenu(!event.matches);
+});
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') toggleDashboardMenu(false);
+});
+</script>
+</body>
+</html>

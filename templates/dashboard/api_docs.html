@@ -1,0 +1,1162 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}API Documentation{% endblock %}
+{% block page_content %}
+  <div class="max-w-4xl pb-20">
+    <div class="flex items-center justify-between mb-8">
+      <div>
+        <h1 class="text-3xl font-bold text-slate-900">API Documentation</h1>
+        <p class="text-slate-500 mt-2 text-lg">
+          Automate data, result checkers, and SMM services via our REST API.
+        </p>
+      </div>
+      <div class="hidden md:block">
+        <span
+          class="bg-blue-50 text-blue-700 text-xs font-bold px-3 py-1.5 rounded-full border border-blue-100 uppercase tracking-wider"
+          >v1.0.0</span
+        >
+      </div>
+    </div>
+
+    <!-- Quick Navigation -->
+    <div class="flex flex-wrap gap-2 mb-10">
+      <a
+        href="#auth"
+        class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-600 transition-all"
+        >Authentication</a
+      >
+      <a
+        href="#data"
+        class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-600 transition-all"
+        >Data Bundles</a
+      >
+      <a
+        href="#checker"
+        class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-600 transition-all"
+        >Result Checkers</a
+      >
+      <a
+        href="#smm"
+        class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-600 transition-all"
+        >SMM Services</a
+      >
+      <a
+        href="#webhooks"
+        class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:border-orange-400 hover:text-orange-600 transition-all"
+        >Webhooks</a
+      >
+      <a
+        href="#payouts"
+        class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-600 transition-all"
+        >Payouts</a
+      >
+      <a
+        href="#account"
+        class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:border-blue-400 hover:text-blue-600 transition-all"
+        >Account & Info</a
+      >
+    </div>
+
+    <!-- 🔑 Authentication -->
+    <section id="auth" class="mb-12 scroll-mt-20">
+      <div class="flex items-center space-x-3 mb-4">
+        <div
+          class="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center text-amber-600"
+        >
+          <i data-lucide="key" class="w-5 h-5"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">Authentication</h2>
+      </div>
+      <div class="glass-card rounded-2xl p-6">
+        <p class="text-slate-600 mb-4">
+          Include your API key in the request header or as a query parameter.
+        </p>
+
+        <!-- Your API Key display -->
+        <div
+          class="mb-5 p-4 bg-slate-900 rounded-xl flex items-center justify-between gap-3"
+        >
+          <div class="min-w-0">
+            <p
+              class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1"
+            >
+              Your API Key
+            </p>
+            <code
+              id="user-api-key"
+              class="text-green-400 text-xs font-mono break-all"
+              >{{ current_user.api_key }}</code
+            >
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button
+              id="copy-btn"
+              onclick="copyApiKey()"
+              title="Copy API key"
+              class="flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold transition"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path
+                  d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                />
+              </svg>
+              Copy
+            </button>
+            <form
+              method="POST"
+              action="{{ url_for('api_keys.regenerate_api_key') }}"
+              onsubmit="return confirm('Regenerate your API key? Your existing integrations will stop working until updated.')"
+            >
+              <button
+                type="submit"
+                title="Regenerate API key"
+                class="flex items-center gap-1 px-3 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-white text-xs font-semibold transition"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="w-4 h-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polyline points="23 4 23 10 17 10" />
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                </svg>
+                Regenerate
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <p
+              class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2"
+            >
+              Header Method (Recommended)
+            </p>
+            <pre
+              class="bg-slate-900 text-green-400 text-xs rounded-xl p-4 overflow-x-auto"
+            >
+X-API-KEY: YOUR_API_KEY_HERE</pre
+            >
+          </div>
+          <div>
+            <p
+              class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2"
+            >
+              Query Parameter Method
+            </p>
+            <pre
+              class="bg-slate-900 text-green-400 text-xs rounded-xl p-4 overflow-x-auto"
+            >
+?api_key=YOUR_API_KEY_HERE</pre
+            >
+          </div>
+        </div>
+        <div class="mt-6 p-4 bg-blue-50 border border-blue-100 rounded-xl">
+          <div class="flex space-x-3">
+            <i data-lucide="globe" class="w-5 h-5 text-blue-600 shrink-0"></i>
+            <div>
+              <p class="text-sm font-bold text-blue-900">Base URL</p>
+              <code class="text-sm text-blue-700 font-mono"
+                >https://bestdataofferzone.shop/api/v1</code
+              >
+            </div>
+        </div>
+
+        <!-- Verify Number -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >POST</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/verify-number</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Pre-check whether a phone number can be served before buying.
+            This does not place an order and nothing is charged.
+          </p>
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Request Body
+          </h4>
+          <pre class="bg-slate-900 text-slate-300 text-xs rounded-xl p-4 mb-4">
+{
+  "phoneNumber": "0241899321"
+}</pre
+          >
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Response — Servable
+          </h4>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4 mb-4">
+{
+  "status": "success",
+  "phoneNumber": "0241899321",
+  "network": "MTN",
+  "servable": true,
+  "recommendation": "sell_any",
+  "message": "This number can be served — you may sell any bundle size.",
+  "cached": false
+}</pre
+          >
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Response — Activate First
+          </h4>
+          <pre class="bg-slate-900 text-amber-400 text-xs rounded-xl p-4 mb-4">
+{
+  "status": "success",
+  "phoneNumber": "0241899321",
+  "network": "MTN",
+  "servable": false,
+  "recommendation": "activate_first",
+  "message": "This number is new to the network. Sell a 1GB bundle first, then allow up to 72 hours for activation. After that, any size delivers instantly.",
+  "cached": false
+}</pre
+          >
+          <p class="text-xs text-slate-500 mt-2">
+            Rate limit: 2 checks per minute per API key. Exceeding returns 429. Network busy returns 503.
+          </p>
+        </div>
+
+        <!-- Verify Number Bulk -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >POST</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/verify-number/bulk</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Pre-check up to 100 phone numbers in one request.
+            No order is placed and nothing is charged.
+          </p>
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Request Body
+          </h4>
+          <pre class="bg-slate-900 text-slate-300 text-xs rounded-xl p-4 mb-4">
+{
+  "numbers": [
+    "0241234567",
+    "233244100459",
+    { "number": "244100459" },
+    { "_beneficiary_number": "0559233850" }
+  ]
+}</pre
+          >
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Response
+          </h4>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": "success",
+  "summary": { "total": 4, "accepted": 3, "rejected": 1 },
+  "results": [
+    { "number": "0551234567", "normalized": "0551234567", "accepted": true, "reason": null },
+    { "number": "233244100459", "normalized": "0244100459", "accepted": true, "reason": null },
+    { "number": "244100459", "normalized": "0244100459", "accepted": true, "reason": null },
+    { "number": "0559233850", "normalized": "0559233850", "accepted": false, "reason": "The beneficiary phone number 0559233850 is not allowed." }
+  ]
+}</pre
+          >
+          <p class="text-xs text-slate-500 mt-2">
+            Up to 100 numbers per request, 10 requests per minute per API key.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 📊 Account & Info -->
+    <section id="account" class="mb-12 scroll-mt-20">
+      <div class="flex items-center space-x-3 mb-4">
+        <div
+          class="w-10 h-10 bg-indigo-100 rounded-xl flex items-center justify-center text-indigo-600"
+        >
+          <i data-lucide="user" class="w-5 h-5"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">Account & Info</h2>
+      </div>
+
+      <div class="space-y-6">
+        <!-- Get User Profile -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >GET</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/user</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Retrieve your profile details, role, and wallet balances.
+          </p>
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Response
+          </h4>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": 1,
+  "username": "johndoe",
+  "email": "john@example.com",
+  "role": "agent",
+  "balance": 150.50,
+  "commission_balance": 25.00
+}</pre
+          >
+        </div>
+
+        <!-- Get Balance -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >GET</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/balance</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Quickly check your spendable wallet balance.
+          </p>
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Response
+          </h4>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": 1,
+  "balance": 150.50
+}</pre
+          >
+        </div>
+
+        <!-- Get Networks -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >GET</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/networks</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Check available networks.
+          </p>
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Response
+          </h4>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": 1,
+  "networks": [
+    { "name": "MTN", "slug": "MTN" },
+    { "name": "Vodafone", "slug": "VOD" },
+    { "name": "AirtelTigo", "slug": "AT" }
+  ]
+}</pre
+          >
+        </div>
+      </div>
+    </section>
+
+    <!-- 📱 Data Bundles -->
+    <section id="data" class="mb-12 scroll-mt-20">
+      <div class="flex items-center space-x-3 mb-4">
+        <div
+          class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center text-blue-600"
+        >
+          <i data-lucide="wifi" class="w-5 h-5"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">Data Bundles</h2>
+      </div>
+
+      <div class="space-y-6">
+        <!-- Get Bundles -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >GET</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/bundles</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Fetch all active data bundles and their current prices.
+          </p>
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Response
+          </h4>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": 1,
+  "bundles": [
+    { "network": "MTN", "volume": "1GB", "price": 5.50 },
+    { "network": "AT", "volume": "2GB", "price": 10.00 }
+  ]
+}</pre
+          >
+        </div>
+
+        <!-- Buy Data -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-green-100 text-green-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >POST</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/buy</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Place a data bundle order. Funds are deducted instantly from your
+            wallet.
+          </p>
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Request Body
+          </h4>
+          <pre class="bg-slate-900 text-slate-300 text-xs rounded-xl p-4 mb-4">
+{
+  "network": "MTN",
+  "volume": "1GB",
+  "customer_number": "024XXXXXXX"
+}</pre
+          >
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Success Response
+          </h4>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": 1,
+  "message": "Order placed",
+  "reference": "API_XXXXXX",
+  "order_id": "12345"
+}</pre
+          >
+        </div>
+
+        <!-- Order Status -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >GET</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/order-status?ref=REF</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Check the status of a bundle order using its reference or order ID.
+          </p>
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Response
+          </h4>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": "completed",
+  "reference": "API_XXXXXX"
+}</pre
+          >
+        </div>
+      </div>
+    </section>
+
+    <!-- 🎓 Result Checkers -->
+    <section id="checker" class="mb-12 scroll-mt-20">
+      <div class="flex items-center space-x-3 mb-4">
+        <div
+          class="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center text-purple-600"
+        >
+          <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">Result Checkers</h2>
+      </div>
+
+      <div class="space-y-6">
+        <!-- Get Checker Prices -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >GET</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/checker/prices</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            List available result checkers and their prices.
+          </p>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": 1,
+  "prices": [
+    { "type": "WAEC", "price": 15.00 },
+    { "type": "BECE", "price": 12.00 }
+  ]
+}</pre
+          >
+        </div>
+
+        <!-- Buy Checker -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-green-100 text-green-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >POST</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/checker/buy</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Purchase a result checker instantly.
+          </p>
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Request Body
+          </h4>
+          <pre class="bg-slate-900 text-slate-300 text-xs rounded-xl p-4 mb-4">
+{
+  "type": "WAEC",
+  "phone": "024XXXXXXX"
+}</pre
+          >
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Success Response
+          </h4>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": 1,
+  "message": "Purchase successful",
+  "serial": "WXXXXXXXXX",
+  "pin": "123456789012",
+  "reference": "API_CHK_XXXX"
+}</pre
+          >
+        </div>
+      </div>
+    </section>
+
+    <!-- 🚀 SMM Services -->
+    <section id="smm" class="mb-12 scroll-mt-20">
+      <div class="flex items-center space-x-3 mb-4">
+        <div
+          class="w-10 h-10 bg-pink-100 rounded-xl flex items-center justify-center text-pink-600"
+        >
+          <i data-lucide="trending-up" class="w-5 h-5"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">SMM Services</h2>
+      </div>
+
+      <div class="space-y-6">
+        <!-- List SMM Services -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >GET</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/smm/services</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Retrieve all social media services, pricing (per 1000), and limits.
+          </p>
+          <pre
+            class="bg-slate-900 text-green-400 text-xs rounded-xl p-4 overflow-x-auto"
+          >
+{
+  "status": 1,
+  "services": [
+    { "service_id": "101", "name": "IG Followers", "price_ghs": 15.0, "min_qty": 100, "max_qty": 10000 }
+  ]
+}</pre
+          >
+        </div>
+
+        <!-- Buy SMM Service -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <span
+              class="bg-green-100 text-green-700 text-xs font-bold px-2.5 py-1 rounded-lg"
+              >POST</span
+            >
+            <code class="text-sm font-mono font-semibold text-slate-700"
+              >/smm/buy</code
+            >
+          </div>
+          <p class="text-slate-600 text-sm mb-4">
+            Place an SMM order. Price is calculated as
+            <code class="bg-slate-100 px-1 rounded"
+              >(price_per_1000 * qty / 1000) + GH₵3.00 fee</code
+            >.
+          </p>
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Request Body
+          </h4>
+          <pre class="bg-slate-900 text-slate-300 text-xs rounded-xl p-4 mb-4">
+{
+  "service_id": "101",
+  "quantity": 500,
+  "link": "https://instagram.com/profile"
+}</pre
+          >
+          <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">
+            Success Response
+          </h4>
+          <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": 1,
+  "message": "Order placed",
+  "reference": "API_SMM_XXXX",
+  "order_id": "98765"
+}</pre
+          >
+        </div>
+      </div>
+    </section>
+
+    <!-- 🔔 Webhooks -->
+    <section id="webhooks" class="mb-12 scroll-mt-20">
+      <div class="flex items-center space-x-3 mb-4">
+        <div
+          class="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="w-5 h-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
+            <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
+            <line x1="6" y1="1" x2="6" y2="4" />
+            <line x1="10" y1="1" x2="10" y2="4" />
+            <line x1="14" y1="1" x2="14" y2="4" />
+          </svg>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">Webhooks</h2>
+      </div>
+
+      <!-- Info box -->
+      <div class="glass-card rounded-2xl p-5 mb-4 border-l-4 border-blue-500">
+        <p class="text-sm font-bold text-blue-600 mb-2">
+          How do I get my webhook secret?
+        </p>
+        <ol class="space-y-1 text-sm text-slate-600">
+          <li>
+            1. Enter your <strong>Webhook URL</strong> below and select the
+            events you want to receive
+          </li>
+          <li>
+            2. Click <strong>Save</strong> — a signing secret will be generated
+            automatically
+          </li>
+          <li>
+            3. Copy your <strong>webhook secret</strong> immediately after
+            saving
+          </li>
+          <li>
+            4. Use this secret to verify the
+            <code class="bg-slate-100 px-1 rounded font-mono text-xs"
+              >X-BDOZ-Signature</code
+            >
+            header on incoming webhooks
+          </li>
+        </ol>
+        <p class="text-xs text-blue-500 mt-3">
+          The secret is only shown after saving. If you lose it, click
+          Regenerate to get a new one.
+        </p>
+      </div>
+
+      <!-- Configure Webhook -->
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="w-4 h-4 text-slate-500"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"
+            />
+          </svg>
+          Configure Webhook
+        </h3>
+        <form
+          method="post"
+          action="{{ url_for('api_keys.save_webhook') }}"
+          class="space-y-4"
+        >
+          <!-- Webhook URL -->
+          <div>
+            <input
+              type="url"
+              name="webhook_url"
+              value="{{ current_user.webhook_url or '' }}"
+              placeholder="https://your-server.com/webhook"
+              class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-slate-800"
+            />
+          </div>
+
+          <!-- Event checkboxes -->
+          {% set active_events = (current_user.webhook_events or 'order.created,order.processing,order.completed,order.failed').split(',') %}
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {%
+              for event, label in [
+                ('order.created',    'Created'),
+                ('order.processing', 'Processing'),
+                ('order.completed',  'Completed'),
+                ('order.failed',     'Failed'),
+                ('order.refunded',   'Refunded'),
+              ]
+            %}
+              <label
+                class="flex items-center gap-2 px-4 py-3 border border-slate-200 rounded-xl cursor-pointer hover:border-blue-400 transition bg-slate-50 text-sm font-medium text-slate-700 select-none"
+              >
+                <input
+                  type="checkbox"
+                  name="{{ event }}"
+                  value="1"
+                  class="w-4 h-4 accent-blue-600"
+                  {% if event in active_events %}checked{% endif %}
+                />
+                {{ label }}
+              </label>
+            {% endfor %}
+          </div>
+
+          <button
+            type="submit"
+            class="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="w-4 h-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path
+                d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"
+              />
+              <polyline points="17 21 17 13 7 13 7 21" />
+              <polyline points="7 3 7 8 15 8" />
+            </svg>
+            Save
+          </button>
+        </form>
+
+        <!-- Signing Secret -->
+        <div class="mt-5 pt-5 border-t border-slate-100">
+          <label class="block text-sm font-semibold text-slate-700 mb-2"
+            >Signing Secret</label
+          >
+          <div
+            class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3"
+          >
+            <div class="min-w-0">
+              <p class="text-xs text-slate-500 mb-1">
+                Verify incoming webhooks using the
+                <code class="bg-slate-100 px-1 rounded font-mono"
+                  >X-BDOZ-Signature</code
+                >
+                header
+              </p>
+              <code
+                id="webhook-secret"
+                class="text-xs font-mono break-all text-slate-800"
+              >
+                {% if current_user.webhook_secret %}
+                  {{ current_user.webhook_secret }}
+                {% else %}
+                  <span class="text-slate-400"
+                    >No secret yet — save a webhook URL to generate one.</span
+                  >
+                {% endif %}
+              </code>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button
+                onclick="copyWebhookSecret()"
+                id="copy-secret-btn"
+                title="Copy secret"
+                class="flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="w-4 h-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="9" y="9" width="13" height="13" rx="2" />
+                  <path
+                    d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                  />
+                </svg>
+                Copy
+              </button>
+              {% if current_user.webhook_url %}
+                <form
+                  method="post"
+                  action="{{ url_for('api_keys.regenerate_webhook_secret') }}"
+                  onsubmit="return confirm('Regenerate webhook secret? Update your server immediately or verification will fail.')"
+                >
+                  <button
+                    type="submit"
+                    title="Regenerate secret"
+                    class="flex items-center gap-1 px-3 py-2 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 text-xs font-semibold transition"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      class="w-4 h-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <polyline points="23 4 23 10 17 10" />
+                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                    </svg>
+                    Regenerate
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payload example -->
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <h3 class="font-bold text-slate-800 mb-3">Payload Example</h3>
+        <pre
+          class="bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-xl p-4 overflow-x-auto font-mono"
+        >{
+  <span class="text-blue-600">"event"</span>: <span class="text-green-600">"order.completed"</span>,
+  <span class="text-blue-600">"data"</span>: {
+    <span class="text-blue-600">"reference"</span>: <span class="text-green-600">"API_XXXXXXXXXXXX"</span>,
+    <span class="text-blue-600">"network"</span>:   <span class="text-green-600">"MTN"</span>,
+    <span class="text-blue-600">"volume"</span>:    <span class="text-green-600">"1GB"</span>,
+    <span class="text-blue-600">"recipient"</span>: <span class="text-green-600">"0241234567"</span>,
+    <span class="text-blue-600">"amount"</span>:    <span class="text-amber-600">7.00</span>,
+    <span class="text-blue-600">"status"</span>:    <span class="text-green-600">"completed"</span>
+  }
+}</pre>
+      </div>
+
+      <!-- Signature verification -->
+      <div class="glass-card rounded-2xl p-6">
+        <h3 class="font-bold text-slate-800 mb-3">Verifying the Signature</h3>
+        <p class="text-slate-600 text-sm mb-4">
+          Every webhook request includes an
+          <code class="bg-slate-100 px-1 rounded text-xs font-mono"
+            >X-BDOZ-Signature</code
+          >
+          header — an HMAC-SHA256 hex digest of the raw request body signed with
+          your webhook secret.
+        </p>
+        <pre
+          class="bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-xl p-4 overflow-x-auto font-mono"
+        ><span class="text-slate-400"># Python example</span>
+import hmac, hashlib
+
+def verify_signature(payload_bytes, signature, secret):
+    expected = hmac.new(
+        secret.encode(),
+        payload_bytes,
+        hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature)
+
+<span class="text-slate-400"># In your Flask/Django view:</span>
+sig     = request.headers.get(<span class="text-green-600">'X-BDOZ-Signature'</span>, <span class="text-green-600">''</span>)
+payload = request.get_data()
+if not verify_signature(payload, sig, YOUR_WEBHOOK_SECRET):
+    return <span class="text-green-600">'Unauthorized'</span>, 401</pre>
+      </div>
+    </section>
+
+    <!-- 💸 Payouts -->
+    <section id="payouts" class="mb-12 scroll-mt-20">
+      <div class="flex items-center space-x-3 mb-4">
+        <div
+          class="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center text-emerald-600"
+        >
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">Withdrawal API</h2>
+      </div>
+
+      <div class="glass-card rounded-2xl p-6 mb-6">
+        <h3 class="font-bold text-slate-800 mb-3">Base URL</h3>
+        <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">https://bestdataofferzone.shop/api/v1</pre>
+
+        <h3 class="font-bold text-slate-800 mt-6 mb-3">Required Headers</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm border border-slate-200 rounded-xl overflow-hidden">
+            <thead class="bg-slate-50">
+              <tr>
+                <th class="text-left px-4 py-2 font-semibold text-slate-600">Header</th>
+                <th class="text-left px-4 py-2 font-semibold text-slate-600">Required</th>
+                <th class="text-left px-4 py-2 font-semibold text-slate-600">Description</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-xs">
+              <tr>
+                <td class="px-4 py-2 font-mono text-slate-700">X-API-Key</td>
+                <td class="px-4 py-2 text-green-600 font-bold">yes</td>
+                <td class="px-4 py-2 text-slate-600">Your BDOZ API key</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2 font-mono text-slate-700">Content-Type</td>
+                <td class="px-4 py-2 text-green-600 font-bold">yes</td>
+                <td class="px-4 py-2 text-slate-600">application/json</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Create withdrawal -->
+      <div class="glass-card rounded-2xl p-6 mb-6">
+        <div class="flex items-center space-x-3 mb-4">
+          <span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-2.5 py-1 rounded-lg">POST</span>
+          <code class="text-sm font-mono font-semibold text-slate-700">/withdrawals</code>
+        </div>
+
+        <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">Request Body</h4>
+        <pre class="bg-slate-900 text-slate-300 text-xs rounded-xl p-4 mb-4">
+{
+  "amount": 50.00,
+  "phoneNumber": "0541234567",
+  "network": "MTN",
+  "recipientName": "Kwame Mensah",
+  "clientRef": "your-internal-ref-12345"
+}</pre>
+
+        <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">Success Response (201)</h4>
+        <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4 mb-4">
+{
+  "status": "success",
+  "data": {
+    "reference": "WD_123",
+    "clientRef": "your-internal-ref-12345",
+    "status": "pending",
+    "amount": 50,
+    "fee": 1.25,
+    "feePercent": 2.5,
+    "totalCharged": 51.25,
+    "recipient": { "phone": "0541234567", "network": "MTN", "name": "Kwame Mensah" },
+    "createdAt": "2026-04-17T10:30:00Z"
+  }
+}</pre>
+      </div>
+
+      <!-- Check withdrawal status -->
+      <div class="glass-card rounded-2xl p-6 mb-6">
+        <div class="flex items-center space-x-3 mb-4">
+          <span class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-lg">GET</span>
+          <code class="text-sm font-mono font-semibold text-slate-700">/withdrawals/:reference</code>
+        </div>
+        <p class="text-xs text-slate-500">Returns the withdrawal details by reference. Use the reference returned from create, e.g. <code class="bg-slate-100 px-1 rounded">WD_123</code>.</p>
+        <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4 mb-4">
+{
+  "status": "success",
+  "data": {
+    "reference": "WD_123",
+    "status": "pending",
+    "amount": 50,
+    "fee": 1.25,
+    "feePercent": 2.5,
+    "totalCharged": 51.25,
+    "recipient": { "phone": "0541234567", "network": "MTN", "name": "Kwame Mensah" },
+    "note": null,
+    "createdAt": "2026-04-17T10:30:00Z"
+  }
+}</pre>
+      </div>
+
+      <!-- List withdrawals -->
+      <div class="glass-card rounded-2xl p-6 mb-6">
+        <div class="flex items-center space-x-3 mb-4">
+          <span class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-lg">GET</span>
+          <code class="text-sm font-mono font-semibold text-slate-700">/withdrawals</code>
+        </div>
+        <p class="text-xs text-slate-500 mb-2">Query params: <code class="bg-slate-100 px-1 rounded">status</code> (optional), <code class="bg-slate-100 px-1 rounded">from</code> / <code class="bg-slate-100 px-1 rounded">to</code> (ISO date), <code class="bg-slate-100 px-1 rounded">page</code>, <code class="bg-slate-100 px-1 rounded">limit</code> (max 100).</p>
+        <pre class="bg-slate-900 text-slate-300 text-xs rounded-xl p-4 mb-2">
+GET /withdrawals?status=completed&from=2026-05-01&to=2026-05-07&page=1&limit=20</pre>
+        <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4">
+{
+  "status": "success",
+  "data": {
+    "withdrawals": [],
+    "summary": {
+      "count": 12,
+      "totalAmount": 1840.00,
+      "completedCount": 11,
+      "completedAmount": 1700.00
+    },
+    "filters": {
+      "status": "completed",
+      "from": "2026-05-01T00:00:00",
+      "to": "2026-05-07T23:59:59"
+    },
+    "pagination": { "page": 1, "limit": 20, "total": 12, "pages": 1 }
+  }
+}</pre>
+      </div>
+
+      <!-- Check limits -->
+      <div class="glass-card rounded-2xl p-6 mb-6">
+        <div class="flex items-center space-x-3 mb-4">
+          <span class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-lg">GET</span>
+          <code class="text-sm font-mono font-semibold text-slate-700">/withdrawals/meta/limits</code>
+        </div>
+        <pre class="bg-slate-900 text-green-400 text-xs rounded-xl p-4 mb-4">
+{
+  "status": "success",
+  "data": {
+    "walletBalance": 520.5,
+    "commissionBalance": 120.0,
+    "feePercent": 2.5,
+    "minWithdrawal": 20,
+    "maxWithdrawal": null,
+    "singleTxnLimit": null,
+    "dailyLimit": null
+  }
+}</pre>
+      </div>
+
+      <!-- Replay protection & Idempotency -->
+      <div class="glass-card rounded-2xl p-6 mb-6">
+        <h3 class="font-bold text-slate-800 mb-3">Withdrawal Notes</h3>
+        <p class="text-xs text-slate-600 mb-2">Withdrawals are created as <code class="bg-slate-100 px-1 rounded">pending</code> and require admin approval before payment is sent.</p>
+        <p class="text-xs text-slate-600 mb-2">A platform fee of <strong>2.5%</strong> is charged on every withdrawal. The fee is deducted from the requested amount.</p>
+        <p class="text-xs text-slate-600">Minimum withdrawal is <strong>GH₵20.00</strong>. Admin may set a maximum withdrawal limit.</p>
+      </div>
+
+      <!-- Error codes -->
+      <div class="glass-card rounded-2xl p-6 mb-6">
+        <h3 class="font-bold text-slate-800 mb-3">Error Codes</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border border-slate-200 rounded-xl overflow-hidden">
+            <thead class="bg-slate-50">
+              <tr>
+                <th class="text-left px-3 py-2 font-semibold text-slate-600">HTTP</th>
+                <th class="text-left px-3 py-2 font-semibold text-slate-600">Code</th>
+                <th class="text-left px-3 py-2 font-semibold text-slate-600">Meaning</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr><td class="px-3 py-2 font-mono">400</td><td class="px-3 py-2 font-mono">MISSING_IDEMPOTENCY_KEY</td><td class="px-3 py-2 text-slate-600">Header omitted</td></tr>
+              <tr><td class="px-3 py-2 font-mono">400</td><td class="px-3 py-2 font-mono">AMOUNT_TOO_SMALL</td><td class="px-3 py-2 text-slate-600">Below GHS 10</td></tr>
+              <tr><td class="px-3 py-2 font-mono">400</td><td class="px-3 py-2 font-mono">AMOUNT_EXCEEDS_LIMIT</td><td class="px-3 py-2 text-slate-600">Above your singleTxnLimit</td></tr>
+              <tr><td class="px-3 py-2 font-mono">400</td><td class="px-3 py-2 font-mono">INVALID_PHONE</td><td class="px-3 py-2 text-slate-600">Not a valid 10-digit GH number</td></tr>
+              <tr><td class="px-3 py-2 font-mono">400</td><td class="px-3 py-2 font-mono">INVALID_NETWORK</td><td class="px-3 py-2 text-slate-600">Not MTN/TELECEL/AIRTELTIGO</td></tr>
+              <tr><td class="px-3 py-2 font-mono">400</td><td class="px-3 py-2 font-mono">NETWORK_MISMATCH</td><td class="px-3 py-2 text-slate-600">Phone prefix doesn't match network</td></tr>
+              <tr><td class="px-3 py-2 font-mono">400</td><td class="px-3 py-2 font-mono">INSUFFICIENT_BALANCE</td><td class="px-3 py-2 text-slate-600">Wallet &lt; amount + fee</td></tr>
+              <tr><td class="px-3 py-2 font-mono">400</td><td class="px-3 py-2 font-mono">DAILY_LIMIT_REACHED</td><td class="px-3 py-2 text-slate-600">Daily cap would be exceeded</td></tr>
+              <tr><td class="px-3 py-2 font-mono">401</td><td class="px-3 py-2 font-mono">INVALID_SIGNATURE</td><td class="px-3 py-2 text-slate-600">HMAC mismatch</td></tr>
+              <tr><td class="px-3 py-2 font-mono">401</td><td class="px-3 py-2 font-mono">INVALID_TIMESTAMP</td><td class="px-3 py-2 text-slate-600">Outside 5-minute window</td></tr>
+              <tr><td class="px-3 py-2 font-mono">403</td><td class="px-3 py-2 font-mono">WITHDRAWAL_NOT_ENABLED</td><td class="px-3 py-2 text-slate-600">Admin hasn't enabled withdrawals</td></tr>
+              <tr><td class="px-3 py-2 font-mono">429</td><td class="px-3 py-2 font-mono">RATE_LIMIT_EXCEEDED</td><td class="px-3 py-2 text-slate-600">&gt;30 requests/min</td></tr>
+              <tr><td class="px-3 py-2 font-mono">502</td><td class="px-3 py-2 font-mono">PROVIDER_FAILED</td><td class="px-3 py-2 text-slate-600">Provider rejected; wallet already refunded</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Default limits -->
+      <div class="glass-card rounded-2xl p-6">
+        <h3 class="font-bold text-slate-800 mb-3">Default Limits</h3>
+        <ul class="space-y-2 text-xs text-slate-600">
+          <li class="flex items-start gap-2"><span class="text-slate-400">•</span> Min single withdrawal: GHS 20</li>
+          <li class="flex items-start gap-2"><span class="text-slate-400">•</span> Max single withdrawal: GHS 1,000 (admin-configurable up to GHS 50,000)</li>
+          <li class="flex items-start gap-2"><span class="text-slate-400">•</span> Daily total: GHS 10,000 (admin-configurable)</li>
+          <li class="flex items-start gap-2"><span class="text-slate-400">•</span> Platform fee: 2.5% charged to user on top of withdrawal amount</li>
+          <li class="flex items-start gap-2"><span class="text-slate-400">•</span> Rate limit: 30 requests/minute</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  <script>
+    function copyApiKey() {
+      const key = document.getElementById("user-api-key").textContent.trim();
+      navigator.clipboard.writeText(key).then(() => {
+        const btn = document.getElementById("copy-btn");
+        const original = btn.innerHTML;
+        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Copied!`;
+        btn.classList.add("bg-green-600");
+        btn.classList.remove("bg-slate-700");
+        setTimeout(() => {
+          btn.innerHTML = original;
+          btn.classList.remove("bg-green-600");
+          btn.classList.add("bg-slate-700");
+        }, 2000);
+      });
+    }
+    function copyWebhookSecret() {
+      const el = document.getElementById("webhook-secret");
+      const secret = el.textContent.trim();
+      if (!secret || secret.includes("No secret")) return;
+      navigator.clipboard.writeText(secret).then(() => {
+        const btn = document.getElementById("copy-secret-btn");
+        const original = btn.innerHTML;
+        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Copied!`;
+        btn.classList.add("bg-green-600");
+        btn.classList.remove("bg-slate-200");
+        setTimeout(() => {
+          btn.innerHTML = original;
+          btn.classList.remove("bg-green-600");
+          btn.classList.add("bg-slate-200");
+        }, 2000);
+      });
+    }
+  </script>
+{% endblock %}

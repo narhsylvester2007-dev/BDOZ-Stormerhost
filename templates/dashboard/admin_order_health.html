@@ -1,0 +1,71 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Order Health &amp; Lookup{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-2">Order Health &amp; Lookup</h1>
+<p class="text-sm text-slate-500 mb-5">Includes BDOZ and storefront bundle orders. Pending orders may be awaiting number verification; age alone does not mean failure.</p>
+{% if not email_queue_ready %}<p class="bg-red-50 text-red-700 p-3 rounded-xl mb-4">Storefront status emails are disabled because their database table is missing. Run the storefront commerce table repair or startup migration.</p>{% endif %}
+{% if email_failures %}<p class="bg-amber-50 text-amber-800 p-3 rounded-xl mb-4">{{ email_failures }} storefront status email(s) failed delivery and are queued for retry. Check mail configuration and server logs.</p>{% endif %}
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+    {% for status, label in [('pending', 'Pending'), ('processing', 'Processing'), ('on_hold', 'On hold'), ('failed', 'Failed')] %}
+    <a class="bg-white border rounded-xl p-4" href="{{ url_for('dashboard.admin_orders', status=status) }}"><span class="text-sm text-slate-500">{{ label }}</span><strong class="block text-2xl">{{ counts.get(status, 0) }}</strong></a>
+    {% endfor %}
+</div>
+<section class="bg-white border rounded-xl p-5 mb-6">
+    <h2 class="font-bold">Provider warnings</h2>
+    <p class="text-sm text-slate-500">Providers with three or more orders currently failed and updated within the past hour. Review the cause before changing providers.</p>
+    {% for provider, count in failures.items() if count >= 3 %}
+    <p class="text-red-700 mt-2">{{ provider }}: {{ count }} failed orders in the past hour</p>
+    {% else %}<p class="text-slate-500 mt-2">No provider has reached the failure threshold.</p>{% endfor %}
+    <h3 class="font-semibold mt-4">Provider balances</h3>
+    <div id="health-balances" class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2" aria-live="polite">
+        {% for provider in balance_thresholds %}<div class="bg-slate-50 rounded-lg p-2 text-sm"><strong>{{ provider }}</strong><p data-provider-balance="{{ provider }}">Loading…</p></div>{% endfor %}
+    </div>
+    <p class="mt-3 text-sm"><a class="text-blue-600 underline" href="{{ url_for('dashboard.index') }}">Provider dashboard</a> · <a class="text-blue-600 underline" href="{{ url_for('dashboard.admin_provider_settings') }}">Provider settings</a></p>
+</section>
+<section class="bg-white border rounded-xl p-5">
+    <h2 class="font-bold mb-2">Find a missing order</h2>
+    <form method="get" class="flex flex-wrap gap-2">
+        <input class="border rounded-lg px-3 py-2" name="q" value="{{ search }}" maxlength="100" placeholder="Reference or recipient number" required>
+        <button class="bg-blue-600 text-white rounded-lg px-4 py-2">Search</button>
+    </form>
+    {% if search %}
+    <p class="text-sm text-slate-500 mt-3">Up to 25 matches per order type. Search with a full reference to narrow results.</p>
+    {% for result in results %}
+    {% set order = result.order %}
+    <article class="border-t mt-4 pt-4">
+        <h3 class="font-semibold">{{ order.reference }} · {{ order.network }} {{ order.volume }}</h3>
+        <p class="text-sm text-slate-600">Recipient: {{ order.recipient }} · Status: {{ order.status|replace('_', ' ')|title }} · Provider: {{ order.provider or 'Not recorded' }} · Placed: {{ order.created_at.strftime('%d %b %Y %H:%M') }} UTC · Age: {{ result.age_minutes }} minutes</p>
+        {% if result.kind == 'storefront' %}<p class="text-sm text-slate-600">Shop: {{ order.storefront.name }} · Owner: {{ order.storefront.owner.username }} · Payment: {{ order.payment_status|replace('_', ' ')|title }}</p>{% else %}<p class="text-sm text-slate-600">User: {{ order.user.username }} · Source: {{ order.payment_method }}</p>{% endif %}
+        <p class="text-sm text-slate-600">Provider reference: {{ (order.provider_ref if result.kind == 'storefront' else order.datawax_order) or 'Not recorded' }}</p>
+        {% if order.status in ('pending', 'processing', 'on_hold') %}
+        <form method="post" class="mt-2"><input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="q" value="{{ search }}"><input type="hidden" name="kind" value="{{ result.kind }}"><input type="hidden" name="order_id" value="{{ order.id }}"><button class="bg-blue-600 text-white rounded-lg px-3 py-1 text-sm">Check provider status</button></form>
+        {% endif %}
+        <details class="mt-2 text-sm"><summary class="cursor-pointer font-semibold">Order timeline</summary>
+            <p class="mt-1">Order created · {{ order.created_at.strftime('%d %b %Y %H:%M') }} UTC</p>
+            {% for event in result.events %}<p class="mt-1">{{ event.created_at.strftime('%d %b %Y %H:%M') }} UTC · {{ event.status|replace('_', ' ')|title }} · {{ event.message }}</p>{% else %}<p>No further recorded events.</p>{% endfor %}
+        </details>
+    </article>
+    {% else %}<p class="mt-4 text-slate-500">No matching order found in BDOZ or storefront records. Check the reference or contact the provider before importing or refunding anything.</p>{% endfor %}
+    {% endif %}
+</section>
+<script>
+fetch({{ url_for('dashboard.api_provider_balances')|tojson }}, {cache: 'no-store'})
+    .then(function(response) { if (!response.ok) throw new Error('Balance check failed'); return response.json(); })
+    .then(function(balances) {
+        const thresholds = {{ balance_thresholds|tojson }};
+        document.querySelectorAll('[data-provider-balance]').forEach(function(element) {
+            const name = element.dataset.providerBalance;
+            const amount = balances[name];
+            const threshold = Number(thresholds[name]);
+            if (amount === null || amount === undefined || !Number.isFinite(Number(amount))) {
+                element.textContent = 'Unavailable — check provider';
+            } else {
+                element.textContent = 'GH₵' + Number(amount).toFixed(2) + (Number.isFinite(threshold) && Number(amount) <= threshold ? ' · Low balance' : '');
+            }
+        });
+    })
+    .catch(function() {
+        document.querySelectorAll('[data-provider-balance]').forEach(function(element) { element.textContent = 'Unavailable — check provider'; });
+    });
+</script>
+{% endblock %}

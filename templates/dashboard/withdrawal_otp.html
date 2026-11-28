@@ -1,0 +1,25 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Verify Withdrawal{% endblock %}
+{% block page_content %}
+<div class="max-w-sm mx-auto">
+    <div class="glass-card rounded-2xl p-8 text-center">
+        <div class="text-4xl mb-4">🔐</div>
+        <h1 class="text-xl font-bold mb-2">Verify Withdrawal</h1>
+        <p class="text-slate-500 text-sm mb-6">Enter the 6-digit OTP sent to your email to confirm your withdrawal.</p>
+
+        <form method="POST" action="{{ url_for('withdrawal.verify_withdrawal_otp') }}" class="space-y-4">
+            <input type="text" name="otp" maxlength="6" required
+                placeholder="000000"
+                class="glass-input w-full px-4 py-4 rounded-xl text-center text-2xl font-bold tracking-widest transition-all"
+                autofocus>
+            <button type="submit" onclick="setButtonLoading(this)" class="glass-btn ripple w-full text-white font-bold py-3 rounded-xl">
+                Confirm Withdrawal
+            </button>
+        </form>
+
+        <a href="{{ url_for('withdrawal.index') }}" class="block mt-4 text-xs text-slate-400 hover:text-slate-600">
+            Cancel
+        </a>
+    </div>
+</div>
+{% endblock %}

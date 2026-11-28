@@ -1,0 +1,1002 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Dashboard - Best Data Offer Zone{% endblock %}
+{% block page_content %}
+
+<!-- Stats -->
+<div class="mb-8">
+    <h1 class="text-2xl font-bold mb-6">Dashboard</h1>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-enter card-stagger-1">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                {% if current_user.role in ('agent', 'subagent') %}Top-up Balance{% else %}Wallet Balance{% endif %}
+            </p>
+            <p class="text-2xl font-bold text-slate-900">GH₵{{ '%.2f'|format(wallet_balance|float) }}</p>
+            {% if current_user.role in ('agent', 'subagent') %}
+            <p class="text-xs text-slate-400 mt-1">Use to buy data</p>
+            {% endif %}
+        </div>
+        {% if current_user.role in ('agent', 'subagent') %}
+        <div class="bg-white rounded-2xl border border-green-200 p-5 card-enter card-stagger-2">
+            <p class="text-xs font-semibold text-green-500 uppercase tracking-wider mb-1">Commission Balance</p>
+            <p class="text-2xl font-bold text-green-600">GH₵{{ '%.2f'|format(commission_balance|float) }}</p>
+            <p class="text-xs text-slate-400 mt-1">Withdraw only</p>
+        </div>
+        {% endif %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-enter card-stagger-3">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Total Orders</p>
+            <p class="text-2xl font-bold text-slate-900">{{ total_orders_count }}</p>
+        </div>
+        {% if current_user.role in ('agent', 'subagent') %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-enter card-stagger-4">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Earned (7d)</p>
+            <p class="text-2xl font-bold text-green-600">GH₵{{ '%.2f'|format(earnings_week) }}</p>
+        </div>
+        {% else %}
+        {% if current_user.role == 'admin' and agents_total_wallet is not none %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-enter card-stagger-4">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Agents & Subagents Wallet</p>
+            <p class="text-2xl font-bold text-indigo-600">GH₵{{ '%.2f'|format(agents_total_wallet|float) }}</p>
+        </div>
+        {% else %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-enter card-stagger-4">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Role</p>
+            <p class="text-2xl font-bold text-blue-600 capitalize">{{ current_user.role }}</p>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+
+    {% if current_user.role == 'admin' and pending_storefronts %}
+    <section class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-bold text-amber-900">Storefronts pending setup</h2>
+                <p class="mt-1 text-sm text-amber-800">These approved shops remain hidden until BDOZ confirms their URL and HTTPS are ready.</p>
+            </div>
+            <a href="{{ url_for('storefront.admin_applications') }}" class="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-amber-900">All storefront applications</a>
+        </div>
+        <div class="space-y-3">
+            {% for shop in pending_storefronts %}
+            <article class="rounded-xl border border-amber-200 bg-white p-4">
+                <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h3 class="font-bold text-slate-900">{{ shop.name }}</h3>
+                        <p class="text-sm text-slate-600">
+                            Owner: {{ shop.owner.username if shop.owner else 'Unknown' }} ·
+                            {{ shop.custom_domain or (shop.subdomain ~ '.' ~ config.get('STOREFRONT_BASE_DOMAIN', 'bestdataofferzone.shop')) }}
+                        </p>
+                    </div>
+                    <span class="rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">Pending setup</span>
+                </div>
+                <form method="post" action="{{ url_for('storefront.admin_applications') }}" class="space-y-3">
+                    <input type="hidden" name="application_id" value="{{ shop.application_id }}">
+                    <input type="hidden" name="decision" value="activate">
+                    <input type="hidden" name="form_token" value="{{ storefront_activation_token }}">
+                    <label class="flex items-start gap-2 text-sm text-slate-700">
+                        <input type="checkbox" name="activation_confirmed" value="yes" required class="mt-1">
+                        <span>I confirmed the shop URL and HTTPS are ready{% if shop.custom_domain %}, including the custom domain{% endif %}.</span>
+                    </label>
+                    <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Remove pending setup and activate</button>
+                </form>
+            </article>
+            {% endfor %}
+        </div>
+        {% if pending_storefronts|length == 10 %}
+        <p class="mt-3 text-xs text-amber-800">Showing the first 10 pending shops. Open all storefront applications to review more.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if current_user.role == 'admin' and managed_storefronts %}
+    <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-bold text-slate-900">Storefront account controls</h2>
+                <p class="mt-1 text-sm text-slate-600">Pause or resume customer sales while retaining the owner's BDOZ account and storefront data.</p>
+            </div>
+            <a href="{{ url_for('storefront.admin_applications') }}" class="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700">Manage all storefronts</a>
+        </div>
+        <div class="space-y-3">
+            {% for shop in managed_storefronts %}
+            <article class="rounded-xl border border-slate-200 p-4">
+                <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h3 class="font-bold text-slate-900">{{ shop.name }}</h3>
+                        <p class="text-sm text-slate-600">
+                            Owner: {{ shop.owner.username if shop.owner else 'Unknown' }} ·
+                            {{ shop.custom_domain if shop.custom_domain and shop.custom_domain_status == 'verified' else (shop.subdomain ~ '.' ~ config.get('STOREFRONT_BASE_DOMAIN', 'bestdataofferzone.shop')) }}
+                        </p>
+                    </div>
+                    <span class="rounded-lg px-2.5 py-1 text-xs font-bold {{ 'bg-green-100 text-green-800' if shop.status == 'active' else 'bg-red-100 text-red-800' }}">{{ shop.status|title }}</span>
+                </div>
+                <form method="post" action="{{ url_for('storefront.admin_applications') }}" class="space-y-3">
+                    <input type="hidden" name="application_id" value="{{ shop.application_id }}">
+                    <input type="hidden" name="decision" value="{{ 'suspend' if shop.status == 'active' else 'resume' }}">
+                    <input type="hidden" name="form_token" value="{{ storefront_activation_token }}">
+                    <label class="flex items-start gap-2 text-sm text-slate-700">
+                        <input type="checkbox" name="control_confirmed" value="yes" required class="mt-1">
+                        <span>
+                            {% if shop.status == 'active' %}
+                            Pause this storefront's customer sales; keep its BDOZ owner account and data.
+                            {% else %}
+                            Allow this storefront to accept customer sales again.
+                            {% endif %}
+                        </span>
+                    </label>
+                    <button type="submit" class="rounded-xl px-4 py-2 text-sm font-semibold text-white {{ 'bg-red-600 hover:bg-red-700' if shop.status == 'active' else 'bg-green-600 hover:bg-green-700' }}">
+                        {{ 'Suspend storefront sales' if shop.status == 'active' else 'Resume storefront sales' }}
+                    </button>
+                </form>
+                {% if storefront_agent_counts.get(shop.id, 0) == 0 %}
+                <form method="post" action="{{ url_for('storefront.admin_applications') }}" class="mt-4 space-y-3 border-t border-slate-200 pt-4">
+                    <input type="hidden" name="application_id" value="{{ shop.application_id }}">
+                    <input type="hidden" name="decision" value="delete">
+                    <input type="hidden" name="form_token" value="{{ storefront_activation_token }}">
+                    <label class="flex items-start gap-2 text-sm text-red-800">
+                        <input type="checkbox" name="delete_confirmed" value="yes" required class="mt-1">
+                        <span>Permanently delete this storefront and its data, including orders and wallet history. The owner's BDOZ account will remain.</span>
+                    </label>
+                    <button type="submit" class="rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800">
+                        Delete storefront
+                    </button>
+                </form>
+                {% else %}
+                <p class="mt-3 text-xs text-slate-500">Storefront deletion is unavailable because this owner has recruited {{ storefront_agent_counts.get(shop.id, 0) }} agent{{ '' if storefront_agent_counts.get(shop.id, 0) == 1 else 's' }}.</p>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        <p class="mt-3 text-xs text-slate-500">Showing at most one active storefront and up to nine recently updated suspended storefronts. Open all storefronts to review more.</p>
+    </section>
+    {% endif %}
+
+    {% if checklist and not checklist.done %}
+    <div class="mt-4 bg-amber-50 border border-amber-200 rounded-2xl p-5">
+        <div class="flex items-center space-x-2 mb-3">
+            <i data-lucide="rocket" class="w-5 h-5 text-amber-500"></i>
+            <p class="font-semibold text-amber-800">Complete your setup</p>
+            <span class="ml-auto text-xs font-bold text-amber-600">
+                {{ [checklist.prices, checklist.balance, checklist.orders]|select|list|length }}/3 done
+            </span>
+        </div>
+        <div class="space-y-2">
+            <a href="{{ url_for('dashboard.my_prices') }}"
+                class="flex items-center space-x-3 p-3 rounded-xl border transition-all
+                {% if checklist.prices %}bg-green-50 border-green-200{% else %}bg-white border-amber-200 hover:border-amber-400{% endif %}">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold
+                    {% if checklist.prices %}bg-green-500 text-white{% else %}bg-amber-200 text-amber-700{% endif %}">
+                    {% if checklist.prices %}✓{% else %}1{% endif %}
+                </span>
+                <div>
+                    <p class="text-sm font-semibold {% if checklist.prices %}text-green-700{% else %}text-slate-700{% endif %}">
+                        Set your customer prices
+                    </p>
+                    <p class="text-xs text-slate-400">Go to My Prices and set prices for your bundles</p>
+                </div>
+            </a>
+            <a href="{{ url_for('topup.topup_page') }}"
+                class="flex items-center space-x-3 p-3 rounded-xl border transition-all
+                {% if checklist.balance %}bg-green-50 border-green-200{% else %}bg-white border-amber-200 hover:border-amber-400{% endif %}">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold
+                    {% if checklist.balance %}bg-green-500 text-white{% else %}bg-amber-200 text-amber-700{% endif %}">
+                    {% if checklist.balance %}✓{% else %}2{% endif %}
+                </span>
+                <div>
+                    <p class="text-sm font-semibold {% if checklist.balance %}text-green-700{% else %}text-slate-700{% endif %}">
+                        Top up your wallet
+                    </p>
+                    <p class="text-xs text-slate-400">Add funds to start buying and selling data</p>
+                </div>
+            </a>
+            <div class="flex items-center space-x-3 p-3 rounded-xl border
+                {% if checklist.orders %}bg-green-50 border-green-200{% else %}bg-white border-amber-200{% endif %}">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold
+                    {% if checklist.orders %}bg-green-500 text-white{% else %}bg-amber-200 text-amber-700{% endif %}">
+                    {% if checklist.orders %}✓{% else %}3{% endif %}
+                </span>
+                <div>
+                    <p class="text-sm font-semibold {% if checklist.orders %}text-green-700{% else %}text-slate-700{% endif %}">
+                        Make your first order
+                    </p>
+                    <p class="text-xs text-slate-400">Buy a bundle or share your purchase link with customers</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_user.role == 'admin' %}    <div class="mt-4 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4" id="provider-balances">
+        <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">ElsBee Wallet</p>
+                <p class="text-xl font-bold text-slate-900" id="elsbee-balance">
+                    <span class="text-slate-300 text-sm animate-pulse">Loading...</span>
+                </p>
+                <a href="https://elsbeedata.site" target="_blank" class="text-xs text-blue-500 hover:underline mt-1 inline-block">Top up on elsbeedata.site →</a>
+            </div>
+            <div class="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center">
+                <i data-lucide="database" class="w-5 h-5 text-blue-500"></i>
+            </div>
+        </div>
+        <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">DataMart Wallet</p>
+                <p class="text-xl font-bold text-slate-900" id="datamart-balance">
+                    <span class="text-slate-300 text-sm animate-pulse">Loading...</span>
+                </p>
+                <a href="https://datamartgh.shop" target="_blank" class="text-xs text-green-500 hover:underline mt-1 inline-block">Top up on datamartgh.shop →</a>
+            </div>
+            <div class="w-10 h-10 bg-green-50 rounded-xl flex items-center justify-center">
+                <i data-lucide="database" class="w-5 h-5 text-green-500"></i>
+            </div>
+        </div>
+        <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">DataBossHub Wallet</p>
+                <p class="text-xl font-bold text-slate-900" id="databosshub-balance">
+                    <span class="text-slate-300 text-sm animate-pulse">Loading...</span>
+                </p>
+                <a href="https://databosshub.org" target="_blank" class="text-xs text-purple-500 hover:underline mt-1 inline-block">Top up on databosshub.org →</a>
+            </div>
+            <div class="w-10 h-10 bg-purple-50 rounded-xl flex items-center justify-center">
+                <i data-lucide="database" class="w-5 h-5 text-purple-500"></i>
+            </div>
+        </div>
+        <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">BrownDataHub Wallet</p>
+                <p class="text-xl font-bold text-slate-900" id="browndatahub-balance">
+                    <span class="text-slate-300 text-sm animate-pulse">Loading...</span>
+                </p>
+                <a href="https://browndatahub.com" target="_blank" class="text-xs text-amber-500 hover:underline mt-1 inline-block">Top up on browndatahub.com →</a>
+            </div>
+            <div class="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center">
+                <i data-lucide="database" class="w-5 h-5 text-amber-500"></i>
+            </div>
+        </div>
+        <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">DataSika Wallet</p>
+                <p class="text-xl font-bold text-slate-900" id="datasika-balance">
+                    <span class="text-slate-300 text-sm animate-pulse">Loading...</span>
+                </p>
+                <p class="text-xs text-cyan-500 mt-1">DataSika API wallet</p>
+            </div>
+            <div class="w-10 h-10 bg-cyan-50 rounded-xl flex items-center justify-center">
+                <i data-lucide="database" class="w-5 h-5 text-cyan-500"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- SMS Provider Balances -->
+    <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4" id="sms-balances">
+        <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                    Arkesel SMS Balance
+                    <span id="arkesel-active-badge" class="hidden ml-1 px-1.5 py-0.5 bg-purple-100 text-purple-600 rounded-full text-[10px] font-bold">Active</span>
+                </p>
+                <p class="text-xl font-bold text-slate-900" id="arkesel-sms-balance">
+                    <span class="text-slate-300 text-sm animate-pulse">Loading...</span>
+                </p>
+                <p class="text-xs text-slate-400 mt-0.5" id="arkesel-main-balance"></p>
+                <a href="https://sms.arkesel.com" target="_blank" class="text-xs text-purple-500 hover:underline mt-1 inline-block">Top up on arkesel.com →</a>
+            </div>
+            <div class="w-10 h-10 bg-purple-50 rounded-xl flex items-center justify-center">
+                <i data-lucide="message-square" class="w-5 h-5 text-purple-500"></i>
+            </div>
+        </div>
+        <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                    Wigal SMS Balance
+                    <span id="wigal-active-badge" class="hidden ml-1 px-1.5 py-0.5 bg-orange-100 text-orange-600 rounded-full text-[10px] font-bold">Active</span>
+                </p>
+                <p class="text-xl font-bold text-slate-900" id="wigal-sms-balance">
+                    <span class="text-slate-300 text-sm animate-pulse">Loading...</span>
+                </p>
+                <p class="text-xs text-slate-400 mt-0.5" id="wigal-cash-balance"></p>
+                <a href="https://frog.wigal.com.gh" target="_blank" class="text-xs text-orange-500 hover:underline mt-1 inline-block">Top up on wigal.com.gh →</a>
+            </div>
+            <div class="w-10 h-10 bg-orange-50 rounded-xl flex items-center justify-center">
+                <i data-lucide="message-square" class="w-5 h-5 text-orange-500"></i>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_user.role == 'admin' %}
+    <div class="mt-4 space-y-4">
+        <div class="rounded-2xl p-5 flex items-center justify-between border bg-white border-slate-200">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wider mb-1 text-slate-400">
+                    Maintenance Mode
+                </p>
+                <p class="font-semibold {% if maintenance_on %}text-red-700{% else %}text-slate-700{% endif %}">
+                    {% if maintenance_on %}🔴 Site is DOWN — only admins can access{% else %}🟢 Site is live{% endif %}
+                </p>
+                <p class="text-xs text-slate-400 mt-1">Toggle to take the site offline for maintenance.</p>
+            </div>
+            <form method="POST" action="{{ url_for('dashboard.toggle_maintenance') }}">
+                <button type="submit"
+                    onclick="if(confirm('{% if maintenance_on %}Bring the site back online?{% else %}Take the site offline for maintenance?{% endif %}')){setButtonLoading(this);return true;}return false;"
+                    class="px-4 py-2 text-sm font-bold rounded-xl transition-all
+                    {% if maintenance_on %}bg-green-600 hover:bg-green-700 text-white{% else %}bg-red-600 hover:bg-red-700 text-white{% endif %}">
+                    {% if maintenance_on %}Disable Maintenance{% else %}Enable Maintenance{% endif %}
+                </button>
+            </form>
+        </div>
+
+        <div class="rounded-2xl p-5 flex items-center justify-between border bg-white border-slate-200">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wider mb-1 text-slate-400">
+                    Support Widget
+                </p>
+                <p class="font-semibold {% if support_widget_enabled %}text-green-700{% else %}text-red-700{% endif %}">
+                    {% if support_widget_enabled %}🟢 Visible to users{% else %}🔴 Hidden from users{% endif %}
+                </p>
+                <p class="text-xs text-slate-400 mt-1">Toggle the floating support widget on/off.</p>
+            </div>
+            <form method="POST" action="{{ url_for('dashboard.toggle_widget', widget_name='support') }}">
+                <button type="submit"
+                    onclick="if(confirm('{% if support_widget_enabled %}Hide support widget?{% else %}Show support widget?{% endif %}')){setButtonLoading(this);return true;}return false;"
+                    class="px-4 py-2 text-sm font-bold rounded-xl transition-all
+                    {% if support_widget_enabled %}bg-red-600 hover:bg-red-700 text-white{% else %}bg-green-600 hover:bg-green-700 text-white{% endif %}">
+                    {% if support_widget_enabled %}Disable{% else %}Enable{% endif %}
+                </button>
+            </form>
+        </div>
+
+        <div class="rounded-2xl p-5 flex items-center justify-between border bg-white border-slate-200">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wider mb-1 text-slate-400">
+                    AI Assistant Widget
+                </p>
+                <p class="font-semibold {% if ai_widget_enabled %}text-green-700{% else %}text-red-700{% endif %}">
+                    {% if ai_widget_enabled %}🟢 Visible to users{% else %}🔴 Hidden from users{% endif %}
+                </p>
+                <p class="text-xs text-slate-400 mt-1">Toggle the floating AI chat widget on/off.</p>
+            </div>
+            <form method="POST" action="{{ url_for('dashboard.toggle_widget', widget_name='ai') }}">
+                <button type="submit"
+                    onclick="if(confirm('{% if ai_widget_enabled %}Hide AI widget?{% else %}Show AI widget?{% endif %}')){setButtonLoading(this);return true;}return false;"
+                    class="px-4 py-2 text-sm font-bold rounded-xl transition-all
+                    {% if ai_widget_enabled %}bg-red-600 hover:bg-red-700 text-white{% else %}bg-green-600 hover:bg-green-700 text-white{% endif %}">
+                    {% if ai_widget_enabled %}Disable{% else %}Enable{% endif %}
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_user.role in ('agent', 'subagent') %}
+    <div class="mt-4 glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-2">
+            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Your Referral Link</p>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-600">
+                {{ current_user.children.count() }} subagent{{ 's' if current_user.children.count() != 1 else '' }}
+            </span>
+        </div>
+        <div class="flex items-center space-x-2 mb-2">
+            <code class="flex-1 bg-slate-50 px-3 py-2 rounded-lg text-xs font-mono text-slate-600 break-all" id="refLink">
+                {{ request.host_url }}register?ref={{ current_user.username | replace(' ', '-') }}
+            </code>
+            <button onclick="navigator.clipboard.writeText(document.getElementById('refLink').textContent.trim()); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy',2000)"
+                class="shrink-0 px-3 py-2 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-all">
+                Copy
+            </button>
+        </div>
+        <p class="text-xs text-slate-400">Anyone who registers via this link becomes your subagent. You earn from their orders.</p>
+    </div>
+
+    <div class="mt-4 glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-2">
+            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Your Customer Purchase Link</p>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {% if current_user.link_active %}bg-green-100 text-green-600{% else %}bg-red-100 text-red-500{% endif %}">
+                {{ '🟢 Active' if current_user.link_active else '🔴 Inactive' }}
+            </span>
+        </div>
+        <div class="flex items-center space-x-2">
+            <code class="flex-1 bg-slate-50 px-3 py-2 rounded-lg text-xs font-mono text-slate-600 break-all" id="dashPurchaseLink">
+                {% if current_user.role == 'admin' %}{{ request.host_url }}buy/direct-purchase{% else %}{{ request.host_url }}buy/{{ current_user.username | replace(' ', '-') }}{% endif %}
+            </code>
+            <button onclick="navigator.clipboard.writeText(document.getElementById('dashPurchaseLink').textContent.trim()); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy',2000)"
+                class="shrink-0 px-3 py-2 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-all">
+                Copy
+            </button>
+        </div>
+        <p class="text-xs text-slate-400 mt-2">Share this link with customers. Set prices under <a href="{{ url_for('dashboard.my_prices') }}" class="text-blue-500 hover:underline">My Prices</a>.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Earnings Chart (agents/subagents) -->
+{% if current_user.role in ('agent', 'subagent') %}
+<div class="mb-8 bg-white rounded-2xl border border-slate-200 p-6">
+    <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold">Earnings</h2>
+        <div class="flex space-x-1">
+            <button onclick="loadChart(7)" id="btn7" class="chart-range-btn px-3 py-1 text-xs font-semibold rounded-lg bg-blue-600 text-white">7d</button>
+            <button onclick="loadChart(30)" id="btn30" class="chart-range-btn px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">30d</button>
+            <button onclick="loadChart(90)" id="btn90" class="chart-range-btn px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">90d</button>
+        </div>
+    </div>
+    <div class="relative">
+        <canvas id="earningsChart" height="80"></canvas>
+        <div id="chartLoading" class="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-slate-900/80">
+            <div class="text-center">
+                <div class="inline-block w-8 h-8 border-3 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-2"></div>
+                <p class="text-sm text-slate-500">Loading chart...</p>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+window.addEventListener('load', function() {
+    setTimeout(() => {
+        const loader = document.getElementById('chartLoading');
+        if (loader) loader.style.opacity = '0';
+        setTimeout(() => {
+            if (loader) loader.style.display = 'none';
+        }, 300);
+    }, 800);
+});
+</script>
+{% endif %}
+
+<!-- Buy Data Form -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <div class="bg-white rounded-2xl border border-slate-200 p-6">
+        <h2 class="text-lg font-bold mb-5">Buy Data Bundle</h2>
+        <form method="POST" action="{{ url_for('dashboard.buy') }}" class="space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Network</label>
+                <div class="grid grid-cols-4 gap-2" id="networkGrid">
+                    {% for net in ['MTN','AT','TEL'] %}
+                    {% if disabled_networks and disabled_networks.get(net) %}
+                    <div id="net_{{ net }}"
+                        class="relative py-3 border-2 border-slate-100 rounded-xl text-sm font-bold text-slate-300 bg-slate-50 text-center cursor-not-allowed select-none">
+                        {{ net }}
+                        <span class="absolute -top-2 left-1/2 -translate-x-1/2 text-[9px] font-bold bg-red-500 text-white px-1.5 py-0.5 rounded-full whitespace-nowrap">Out of Stock</span>
+                    </div>
+                    {% else %}
+                    <button type="button" onclick="selectNetwork('{{ net }}')"
+                        id="net_{{ net }}"
+                        class="network-btn py-3 border-2 border-slate-100 rounded-xl text-sm font-bold text-slate-600 hover:border-blue-300 transition-all">
+                        {{ net }}
+                    </button>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+                <input type="hidden" name="network" id="selectedNetwork">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Select Bundle</label>
+                <div id="bundleGrid" class="grid grid-cols-3 gap-2">
+                    <p class="col-span-3 text-sm text-slate-400 text-center py-4">Select a network first</p>
+                </div>
+                <input type="hidden" name="volume" id="selectedVolume">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Recipient Number</label>
+                <input type="tel" name="recipient" id="dashRecipientInput" required placeholder="MTN: 0241899321 | AT: 0273533461 | TEL: 0203895146"
+                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
+                    autocomplete="tel" inputmode="numeric">
+                <p id="dashRecipientNameHint" class="mt-1.5 text-sm font-semibold text-emerald-700 hidden"></p>
+                <div class="mt-3 flex items-center gap-3">
+                <button type="button" id="dashVerifyNumberBtn" onclick="dashVerifyNumber();setButtonLoading(this)"
+                    class="px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 text-sm font-semibold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                        Check Number
+                    </button>
+                    <span id="dashVerifyNumberResult" class="text-xs font-medium hidden"></span>
+                </div>
+            </div>
+
+            <button type="submit" id="buyBtn" onclick="setButtonLoading(this)"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all disabled:opacity-50 flex items-center justify-center">
+                Buy Now
+            </button>
+        </form>
+    </div>
+
+    <div class="glass-card rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-5">
+            <h2 class="text-lg font-bold">Recent Orders</h2>
+            <a href="{{ url_for('dashboard.transactions') }}" class="text-xs text-blue-600 hover:underline font-medium">View All →</a>
+        </div>
+        {% if transactions %}
+        <div class="space-y-3">
+            {% for tx in transactions %}
+            {% if tx.network != 'TOPUP' %}
+            <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100"
+                 data-status="{{ tx.status }}" data-tx-id="{{ tx.id }}">
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-semibold text-slate-800">{{ tx.network }} {{ tx.volume }}GB → {{ tx.recipient }}</p>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        {{ tx.reference }}
+                        {% if tx.retry_count and tx.retry_count > 0 %}
+                        <span class="text-slate-500">• retry #{{ tx.retry_count }}</span>
+                        {% endif %}
+                        • {{ tx.created_at.strftime('%d %b %Y %H:%M') }}
+                    </p>
+                </div>
+                <div class="text-right ml-3 shrink-0">
+                    <p class="text-sm font-bold text-slate-800">GH₵{{ '%.2f'|format(tx.amount|float) }}</p>
+                    <div class="flex items-center space-x-1 mt-1 justify-end">
+                        <span id="status-{{ tx.id }}" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full
+                            {% if tx.status == 'completed' %}bg-green-100 text-green-600
+                            {% elif tx.status == 'failed' %}bg-red-100 text-red-600
+                            {% elif tx.status == 'refunded' %}bg-orange-100 text-orange-600
+                            {% elif tx.status == 'on_hold' %}bg-yellow-100 text-yellow-700
+                            {% elif tx.status == 'processing' %}bg-blue-100 text-blue-600
+                            {% elif tx.status == 'pending' %}bg-amber-100 text-amber-600
+                            {% elif tx.status == 'awaiting_payment' %}bg-purple-100 text-purple-600
+                            {% else %}bg-slate-100 text-slate-500{% endif %}">
+                            {% if tx.status == 'awaiting_payment' %}Awaiting Payment{% elif tx.status == 'on_hold' %}On Hold{% else %}{{ tx.status }}{% endif %}
+                        </span>
+                        {% if tx.datawax_order %}
+                        <button onclick="checkOrderStatus('{{ tx.id }}', '{{ tx.datawax_order }}', this)"
+                            class="text-[10px] text-blue-500 hover:text-blue-700 font-semibold underline">
+                            Refresh
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-slate-400 text-sm text-center py-8">No orders yet</p>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+let BUNDLES = {{ bundles | tojson }};
+let earningsChart = null;
+
+{% if current_user.role == 'admin' %}
+(function loadProviderBalances() {
+    fetch('{{ url_for("dashboard.api_provider_balances") }}')
+        .then(r => r.json())
+        .then(data => {
+            const elsbee = document.getElementById('elsbee-balance');
+            const datamart = document.getElementById('datamart-balance');
+            const databosshub = document.getElementById('databosshub-balance');
+            const browndatahub = document.getElementById('browndatahub-balance');
+            const datasika = document.getElementById('datasika-balance');
+            if (elsbee) {
+                elsbee.textContent = data.elsbee !== null && data.elsbee !== undefined
+                    ? 'GH₵' + parseFloat(data.elsbee).toFixed(2)
+                    : 'Unable to fetch';
+                if (data.elsbee === null || data.elsbee === undefined) {
+                    elsbee.classList.add('text-red-400', 'text-sm');
+                }
+            }
+            if (datamart) {
+                datamart.textContent = data.datamart !== null && data.datamart !== undefined
+                    ? 'GH₵' + parseFloat(data.datamart).toFixed(2)
+                    : 'Unable to fetch';
+                if (data.datamart === null || data.datamart === undefined) {
+                    datamart.classList.add('text-red-400', 'text-sm');
+                }
+            }
+            if (databosshub) {
+                databosshub.textContent = data.databosshub !== null && data.databosshub !== undefined
+                    ? 'GH₵' + parseFloat(data.databosshub).toFixed(2)
+                    : 'Unable to fetch';
+                if (data.databosshub === null || data.databosshub === undefined) {
+                    databosshub.classList.add('text-red-400', 'text-sm');
+                }
+            }
+            if (browndatahub) {
+                browndatahub.textContent = data.browndatahub !== null && data.browndatahub !== undefined
+                    ? 'GH₵' + parseFloat(data.browndatahub).toFixed(2)
+                    : 'Unable to fetch';
+                if (data.browndatahub === null || data.browndatahub === undefined) {
+                    browndatahub.classList.add('text-red-400', 'text-sm');
+                }
+            }
+            if (datasika) {
+                datasika.textContent = data.datasika !== null && data.datasika !== undefined
+                    ? 'GH₵' + parseFloat(data.datasika).toFixed(2)
+                    : 'Unable to fetch';
+                if (data.datasika === null || data.datasika === undefined) {
+                    datasika.classList.add('text-red-400', 'text-sm');
+                }
+            }
+        })
+        .catch(function() {
+            ['elsbee-balance', 'datamart-balance', 'databosshub-balance', 'browndatahub-balance', 'datasika-balance'].forEach(function(id) {
+                const el = document.getElementById(id);
+                if (el) { el.textContent = 'Unable to fetch'; el.classList.add('text-red-400', 'text-sm'); }
+            });
+        });
+})();
+
+(function loadSmsBalances() {
+    fetch('{{ url_for("dashboard.api_sms_balances") }}')
+        .then(r => r.json())
+        .then(data => {
+            const arkSms  = document.getElementById('arkesel-sms-balance');
+            const arkMain = document.getElementById('arkesel-main-balance');
+            const arkBadge = document.getElementById('arkesel-active-badge');
+            if (arkSms) {
+                if (data.arkesel && data.arkesel.status === 'success') {
+                    arkSms.textContent = data.arkesel.sms_balance + ' SMS credits';
+                    if (arkMain) arkMain.textContent = 'Main: ' + (data.arkesel.main_balance || '');
+                } else {
+                    arkSms.textContent = 'Not configured';
+                    arkSms.classList.add('text-slate-400', 'text-sm');
+                }
+            }
+            if (arkBadge && (data.active_delivery === 'arkesel' || data.active_topup === 'arkesel')) {
+                arkBadge.classList.remove('hidden');
+            }
+            const wigSms  = document.getElementById('wigal-sms-balance');
+            const wigCash = document.getElementById('wigal-cash-balance');
+            const wigBadge = document.getElementById('wigal-active-badge');
+            if (wigSms) {
+                if (data.wigal && data.wigal.status === 'success') {
+                    wigSms.textContent = data.wigal.sms_balance + ' SMS credits';
+                    if (wigCash) wigCash.textContent = 'Cash: GH₵' + parseFloat(data.wigal.cash_balance || 0).toFixed(2);
+                } else {
+                    wigSms.textContent = 'Not configured';
+                    wigSms.classList.add('text-slate-400', 'text-sm');
+                }
+            }
+            if (wigBadge && (data.active_delivery === 'wigal' || data.active_topup === 'wigal')) {
+                wigBadge.classList.remove('hidden');
+            }
+        })
+        .catch(function() {
+            ['arkesel-sms-balance', 'wigal-sms-balance'].forEach(function(id) {
+                const el = document.getElementById(id);
+                if (el) { el.textContent = 'Unable to fetch'; el.classList.add('text-red-400', 'text-sm'); }
+            });
+        });
+})();
+{% endif %}
+
+{% if current_user.role in ('agent', 'subagent') %}
+function loadChart(days) {
+    document.querySelectorAll('.chart-range-btn').forEach(b => {
+        b.className = 'chart-range-btn px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200';
+    });
+    var active = document.getElementById('btn' + days);
+    if (active) active.className = 'chart-range-btn px-3 py-1 text-xs font-semibold rounded-lg bg-blue-600 text-white';
+
+    const chartCanvas = document.getElementById('earningsChart');
+    chartCanvas.style.opacity = '0.3';
+
+    fetch('/api/earnings-chart?days=' + days)
+        .then(r => r.json())
+        .then(data => {
+            var ctx = chartCanvas.getContext('2d');
+            if (earningsChart) earningsChart.destroy();
+            earningsChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels.map(d => {
+                        var parts = d.split('-');
+                        return parts[2] + '/' + parts[1];
+                    }),
+                    datasets: [{
+                        label: 'Earnings (GH₵)',
+                        data: data.values,
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37,99,235,0.08)',
+                        borderWidth: 2,
+                        pointRadius: 3,
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { callback: v => 'GH₵' + v.toFixed(2) } },
+                        x: { ticks: { maxTicksLimit: 10 } }
+                    }
+                }
+            });
+            chartCanvas.style.opacity = '1';
+        })
+        .catch(() => {
+            chartCanvas.style.opacity = '1';
+            const ctx = chartCanvas.getContext('2d');
+            ctx.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+            ctx.font = '14px Inter';
+            ctx.fillStyle = '#94a3b8';
+            ctx.textAlign = 'center';
+            ctx.fillText('Failed to load chart data', chartCanvas.width / 2, chartCanvas.height / 2);
+        });
+}
+loadChart(7);
+{% endif %}
+
+function checkOrderStatus(txId, orderRef, button) {
+    var originalText = button ? button.innerHTML : '';
+    if (button) {
+        button.innerHTML = '…';
+        button.disabled = true;
+    }
+
+    fetch('/orders/sync-status', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tx_id: parseInt(txId)})
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        var updated = (data.updated || []).find(function(u) { return u.id == txId; });
+        var status = updated ? updated.status : null;
+        if (!status) {
+            var el = document.getElementById('status-' + txId);
+            status = el ? el.textContent.trim() : 'unknown';
+        }
+        var el = document.getElementById('status-' + txId);
+        if (el) {
+            el.textContent = status;
+            el.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ' +
+                (status === 'completed'  ? 'bg-green-100 text-green-600' :
+                 status === 'failed'     ? 'bg-red-100 text-red-600' :
+                 status === 'processing' ? 'bg-blue-100 text-blue-600' :
+                 status === 'pending'    ? 'bg-amber-100 text-amber-600' :
+                                           'bg-slate-100 text-slate-500');
+        }
+        if (button) {
+            button.innerHTML = '✓';
+            setTimeout(function() {
+                button.innerHTML = 'Refresh';
+                button.disabled = false;
+            }, 1500);
+        }
+    })
+    .catch(function() {
+        if (button) {
+            button.innerHTML = originalText;
+            button.disabled = false;
+        }
+    });
+}
+let selectedNet = '';
+
+function dashVerifyNumber() {
+    var form = document.querySelector('form[action*="/buy"]');
+    var recipient = form ? form.querySelector('[name="recipient"]').value.trim() : '';
+    if (!recipient || recipient.length < 10) { alert('Enter a valid recipient number'); return; }
+
+    var btn = document.getElementById('dashVerifyNumberBtn');
+    var result = document.getElementById('dashVerifyNumberResult');
+    btn.disabled = true;
+    btn.textContent = 'Checking...';
+    result.classList.add('hidden');
+
+    fetch('{{ url_for("dashboard.verify_number") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({phoneNumber: recipient})
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.textContent = 'Check Number';
+        result.classList.remove('hidden');
+
+        if (data.error) {
+            result.textContent = data.error;
+            result.className = 'text-xs font-medium text-red-600';
+            return;
+        }
+
+        if (data.servable) {
+            result.textContent = data.message || 'This number can be served.';
+            result.className = 'text-xs font-medium text-green-700';
+        } else if (data.recommendation === 'activate_first') {
+            result.textContent = data.message || 'New/frozen line — consider 1GB first, then wait up to 72 hours.';
+            result.className = 'text-xs font-medium text-amber-700';
+        } else {
+            result.textContent = data.message || 'Number may not be servicable.';
+            result.className = 'text-xs font-medium text-amber-700';
+        }
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.textContent = 'Check Number';
+        result.classList.remove('hidden');
+        result.textContent = 'Unable to verify number right now. You can still proceed.';
+        result.className = 'text-xs font-medium text-slate-500';
+    });
+}
+
+function selectNetwork(net) {
+    selectedNet = net;
+    document.getElementById('selectedNetwork').value = net;
+    document.querySelectorAll('.network-btn').forEach(b => {
+        b.classList.remove('border-blue-500', 'bg-blue-50', 'text-blue-600');
+        b.classList.add('border-slate-100', 'text-slate-600');
+    });
+    const btn = document.getElementById('net_' + net);
+    btn.classList.add('border-blue-500', 'bg-blue-50', 'text-blue-600');
+    btn.classList.remove('border-slate-100', 'text-slate-600');
+    renderBundles(net);
+}
+
+function renderBundles(net) {
+    const grid = document.getElementById('bundleGrid');
+    const bundles = BUNDLES[net] || [];
+    document.getElementById('selectedVolume').value = '';
+
+    if (!bundles.length) {
+        grid.innerHTML = '<p class="col-span-3 text-sm text-slate-400 text-center py-4">No bundles available</p>';
+        return;
+    }
+    grid.innerHTML = bundles.map(b => `
+        <button type="button" onclick="selectBundle('${b.volume}', this)"
+            class="bundle-btn flex flex-col items-center py-3 border-2 border-slate-100 rounded-xl hover:border-blue-300 transition-all">
+            <span class="font-bold text-sm text-slate-800">${b.volume}</span>
+            <span class="text-xs text-blue-600 font-semibold">GH₵${b.price.toFixed(2)}</span>
+        </button>`).join('');
+}
+
+function selectBundle(volume, el) {
+    document.getElementById('selectedVolume').value = volume;
+    document.querySelectorAll('.bundle-btn').forEach(b => {
+        b.classList.remove('border-blue-500', 'bg-blue-50');
+        b.classList.add('border-slate-100');
+    });
+    el.classList.add('border-blue-500', 'bg-blue-50');
+    el.classList.remove('border-slate-100');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    var form = document.querySelector('form[action*="/buy"]');
+    if (!form) return;
+    form.addEventListener('submit', function(e) {
+        var btn = document.getElementById('buyBtn');
+        if (btn) {
+            btn.innerHTML = '<svg class="inline-block w-4 h-4 border-2 border-white/60 border-t-white rounded-full animate-spin mr-2" viewBox="0 0 24 24"></svg> Processing…';
+            btn.disabled = true;
+        }
+
+        var network   = document.getElementById('selectedNetwork').value;
+        var volume    = document.getElementById('selectedVolume').value;
+        var recipient = form.querySelector('[name="recipient"]').value.trim();
+
+        if (!network) {
+            e.preventDefault();
+            alert('Please select a network.');
+            if (btn) { btn.innerHTML = 'Buy Now'; btn.disabled = false; }
+            return;
+        }
+        if (!volume) {
+            e.preventDefault();
+            alert('Please select a bundle.');
+            if (btn) { btn.innerHTML = 'Buy Now'; btn.disabled = false; }
+            return;
+        }
+        if (!recipient) {
+            e.preventDefault();
+            alert('Please enter a recipient number.');
+            if (btn) { btn.innerHTML = 'Buy Now'; btn.disabled = false; }
+            return;
+        }
+    });
+});
+
+(function() {
+    var hasProcessing = document.querySelectorAll('[data-status="processing"],[data-status="pending"],[data-status="on_hold"]').length > 0;
+    if (!hasProcessing) return;
+
+    var POLL_INTERVAL = 10000;
+    var pollTimer;
+    var failCount = 0;
+
+    function pollOrders() {
+        fetch('/orders/sync-status', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({})
+        })
+        .then(function(r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
+        .then(function(data) {
+            failCount = 0;
+            if (!data.updated || !data.updated.length) return;
+
+            data.updated.forEach(function(u) {
+                var el = document.getElementById('status-' + u.id);
+                if (el) {
+                    el.textContent = u.status === 'on_hold' ? 'On Hold' : u.status;
+                    el.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ' +
+                        (u.status === 'completed'  ? 'bg-green-100 text-green-600' :
+                         u.status === 'failed'     ? 'bg-red-100 text-red-600' :
+                         u.status === 'on_hold'    ? 'bg-yellow-100 text-yellow-700' :
+                         u.status === 'processing' ? 'bg-blue-100 text-blue-600' :
+                         u.status === 'pending'    ? 'bg-amber-100 text-amber-600' :
+                                                     'bg-slate-100 text-slate-500');
+                    var row = el.closest('[data-status]');
+                    if (row) row.setAttribute('data-status', u.status);
+                }
+            });
+
+            var stillPending = document.querySelectorAll('[data-status="processing"],[data-status="pending"],[data-status="on_hold"]').length > 0;
+            if (!stillPending) clearInterval(pollTimer);
+        })
+        .catch(function() {
+            failCount++;
+            if (failCount >= 5) clearInterval(pollTimer);
+        });
+    }
+
+    pollOrders();
+    pollTimer = setInterval(pollOrders, POLL_INTERVAL);
+
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+            clearInterval(pollTimer);
+        } else {
+            pollOrders();
+            pollTimer = setInterval(pollOrders, POLL_INTERVAL);
+        }
+    });
+})();
+
+(function setupDashNameLookup() {
+    const input = document.getElementById('dashRecipientInput');
+    const hint = document.getElementById('dashRecipientNameHint');
+    if (!input || !hint) return;
+    let timer = null;
+    let lastKey = '';
+
+    function hideHint() {
+        hint.classList.add('hidden');
+        hint.textContent = '';
+    }
+
+    function lookup() {
+        const phone = input.value.trim();
+        const network = (document.getElementById('selectedNetwork') || {}).value || '';
+        const digits = phone.replace(/\D/g, '');
+        if (digits.length < 10) { hideHint(); return; }
+        const key = digits + ':' + network;
+        if (key === lastKey) return;
+        lastKey = key;
+        fetch('/api/lookup-phone', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ phone: phone, network: network })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data && data.success && data.name) {
+                hint.textContent = 'Registered name: ' + data.name;
+                hint.classList.remove('hidden');
+            } else {
+                hideHint();
+            }
+        })
+        .catch(function() { hideHint(); });
+    }
+
+    input.addEventListener('input', function() {
+        hideHint();
+        lastKey = '';
+        clearTimeout(timer);
+        timer = setTimeout(lookup, 700);
+    });
+    input.addEventListener('blur', lookup);
+})();
+
+</script>
+{% endblock %}

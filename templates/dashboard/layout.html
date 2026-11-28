@@ -1,0 +1,878 @@
+{% extends 'base.html' %}
+{% block footer %}{% endblock %}
+{% block content %}
+<div class="flex h-screen overflow-hidden">
+
+    <!-- Sidebar Overlay (mobile) -->
+    <div id="sidebarOverlay" onclick="toggleSidebar()"
+        class="fixed inset-0 bg-black/40 z-30 hidden lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar"
+        class="fixed top-0 left-0 h-full w-64 z-40 flex flex-col
+               bg-slate-900 border-r border-white/10 lg:relative
+               transition-transform duration-300 ease-in-out">
+        <!-- Header -->
+        <div class="p-5 border-b border-white/10 flex items-center justify-between">
+            <div class="flex items-center">
+                <img src="{{ url_for('static', filename='logo.png') }}?v=2" alt="Best Data Offer Zone" class="h-10 w-auto">
+            </div>
+            <button onclick="toggleSidebar()" class="lg:hidden p-1 text-white/40 hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Nav -->
+        <nav class="flex-1 p-4 space-y-0.5 overflow-y-auto">
+            <a href="{{ url_for('dashboard.index') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.index' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i><span>Dashboard</span>
+            </a>
+            <a href="{{ url_for('dashboard.track_order') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.track_order' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="search" class="w-4 h-4 shrink-0"></i><span>Track Order</span>
+            </a>
+            <a href="{{ url_for('dashboard.transactions') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.transactions' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="receipt" class="w-4 h-4 shrink-0"></i><span>Transactions</span>
+            </a>
+            <a href="{{ url_for('dashboard.wallet') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.wallet' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="wallet" class="w-4 h-4 shrink-0"></i><span>Wallet</span>
+            </a>
+
+            <a href="{{ url_for('topup.topup_page') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'topup.topup_page' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="plus-circle" class="w-4 h-4 shrink-0"></i><span>Top Up</span>
+            </a>
+            <a href="{{ url_for('withdrawal.index') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'withdrawal.index' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="arrow-down-circle" class="w-4 h-4 shrink-0"></i><span>Withdraw</span>
+                {% if pending_withdrawals and current_user.role != 'admin' %}
+                <span class="ml-auto text-[10px] font-bold bg-amber-500 text-white px-1.5 py-0.5 rounded-full">{{ pending_withdrawals }}</span>
+                {% endif %}
+            </a>
+            {% if checker_available %}
+            <a href="{{ url_for('checker.index') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'checker.index' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="file-check" class="w-4 h-4 shrink-0"></i>
+                <span>Result Checker</span>
+            </a>
+            {% else %}
+            <a href="#"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/30 cursor-not-allowed">
+                <i data-lucide="file-check" class="w-4 h-4 shrink-0"></i>
+                <span>Result Checker</span>
+                <span class="ml-auto text-[9px] font-bold bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded-full">Soon</span>
+            </a>
+            {% endif %}
+            <a href="{{ url_for('dashboard.my_prices') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.my_prices' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="tag" class="w-4 h-4 shrink-0"></i><span>My Prices</span>
+            </a>
+            {% if current_user.role == 'agent' %}
+            <a href="{{ url_for('storefront.application') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'storefront.application' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="store" class="w-4 h-4 shrink-0"></i><span>My Storefront</span>
+            </a>
+            {% endif %}
+            {% if current_user.role in ('admin', 'agent', 'subagent') %}
+            <a href="{{ url_for('dashboard.agent_orders') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.agent_orders' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="shopping-bag" class="w-4 h-4 shrink-0"></i><span>My Orders</span>
+                {% if pending_orders %}
+                <span class="ml-auto text-[10px] font-bold bg-blue-500 text-white px-1.5 py-0.5 rounded-full">{{ pending_orders }}</span>
+                {% endif %}
+            </a>
+            {% endif %}
+            <a href="{{ url_for('api_keys.api_docs') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'api_keys.api_docs' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="code-2" class="w-4 h-4 shrink-0"></i><span>API Documentation</span>
+            </a>
+            {% if current_user.role in ('agent', 'subagent', 'admin') %}
+            <a href="{{ url_for('dashboard.bulk_order') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.bulk_order' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="layers" class="w-4 h-4 shrink-0"></i><span>Bulk Order</span>
+            </a>
+            <a href="{{ url_for('notif.leaderboard') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'notif.leaderboard' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="trophy" class="w-4 h-4 shrink-0"></i><span>Leaderboard</span>
+            </a>
+            {% endif %}
+            <a href="{{ url_for('support.index') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint in ('support.index','support.view_ticket') %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="life-buoy" class="w-4 h-4 shrink-0"></i><span>Support</span>
+            </a>
+            <a href="{{ url_for('ai.index') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'ai.index' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <img src="{{ url_for('static', filename='images/ai-widget-icon.png') }}" class="w-5 h-5 rounded object-cover shrink-0" onerror="this.parentNode.innerHTML='<svg data-lucide=\\'bot\\' class=\\'w-4 h-4 shrink-0\\'></svg><span>AI Assistant</span>';if(window.lucide){lucide.createIcons();}">
+                <span>AI Assistant</span>
+            </a>
+            {% if current_user.role in ('agent', 'subagent') %}
+            <a href="{{ url_for('dashboard.claim_promo') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.claim_promo' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="gift" class="w-4 h-4 shrink-0"></i><span>Claim Promo</span>
+                {% if pending_rewards %}
+                <span class="ml-auto text-[10px] font-bold bg-amber-500 text-white px-1.5 py-0.5 rounded-full">{{ pending_rewards }}</span>
+                {% endif %}
+            </a>
+            <a href="{{ url_for('dashboard.earnings_history') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.earnings_history' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="trending-up" class="w-4 h-4 shrink-0"></i><span>Earnings</span>
+            </a>
+            {% endif %}
+            <a href="{{ url_for('dashboard.profile') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.profile' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="user" class="w-4 h-4 shrink-0"></i><span>Profile</span>
+            </a>
+            <a href="{{ url_for('subscriptions.admin_subscription_prices') if current_user.role == 'admin' else url_for('subscriptions.index') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint in ('subscriptions.index', 'subscriptions.admin_subscription_prices') %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="tv" class="w-4 h-4 shrink-0"></i><span>Subscriptions</span>
+            </a>
+            <a href="{{ url_for('subscriptions.smm_index') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint in ('subscriptions.smm_index','subscriptions.smm_order_status') %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="trending-up" class="w-4 h-4 shrink-0"></i><span>SMM Services</span>
+            </a>
+
+            {% if current_user.role == 'admin' %}
+            <div class="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-white/25">Admin</div>
+            <a href="{{ url_for('dashboard.admin_users') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.admin_users' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="users" class="w-4 h-4 shrink-0"></i><span>Manage Users</span>
+                {% if pending_users %}
+                <span class="ml-auto text-[10px] font-bold bg-red-500 text-white px-1.5 py-0.5 rounded-full">{{ pending_users }}</span>
+                {% endif %}
+            </a>
+            <a href="{{ url_for('dashboard.admin_orders') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.admin_orders' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="shopping-bag" class="w-4 h-4 shrink-0"></i><span>All Orders</span>
+                {% if pending_orders %}
+                <span class="ml-auto text-[10px] font-bold bg-blue-500 text-white px-1.5 py-0.5 rounded-full">{{ pending_orders }}</span>
+                {% endif %}
+            </a>
+            <a href="{{ url_for('storefront.admin_applications') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'storefront.admin_applications' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="store" class="w-4 h-4 shrink-0"></i><span>Storefront Applications</span>
+            </a>
+            <a href="{{ url_for('withdrawal.admin_withdrawals') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'withdrawal.admin_withdrawals' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="arrow-down-circle" class="w-4 h-4 shrink-0"></i><span>Withdrawals</span>
+                {% if pending_withdrawals %}
+                <span class="ml-auto text-[10px] font-bold bg-amber-500 text-white px-1.5 py-0.5 rounded-full">{{ pending_withdrawals }}</span>
+                {% endif %}
+            </a>
+            <a href="{{ url_for('dashboard.admin_audit_log') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.admin_audit_log' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i><span>Audit Log</span>
+            </a>
+            <a href="{{ url_for('notif.admin_analytics') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'notif.admin_analytics' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="bar-chart-2" class="w-4 h-4 shrink-0"></i><span>Analytics</span>
+            </a>
+            <a href="{{ url_for('notif.admin_order_status_dashboard') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'notif.admin_order_status_dashboard' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="activity" class="w-4 h-4 shrink-0"></i><span>Order Status</span>
+            </a>
+            <a href="{{ url_for('dashboard.admin_order_health') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.endpoint == 'dashboard.admin_order_health' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="search" class="w-4 h-4 shrink-0"></i><span>Order Health &amp; Lookup</span>
+            </a>
+            <a href="{{ url_for('dashboard.admin_bundle_status') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.admin_bundle_status' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="toggle-left" class="w-4 h-4 shrink-0"></i><span>Bundle Status</span>
+            </a>
+            <a href="{{ url_for('dashboard.admin_provider_settings') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.admin_provider_settings' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="zap" class="w-4 h-4 shrink-0"></i><span>Provider Settings</span>
+            </a>
+            <a href="{{ url_for('support.admin_tickets') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint in ('support.admin_tickets','support.admin_view_ticket') %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="life-buoy" class="w-4 h-4 shrink-0"></i><span>Support Tickets</span>
+                {% if pending_support %}
+                <span class="ml-auto text-[10px] font-bold bg-red-500 text-white px-1.5 py-0.5 rounded-full">{{ pending_support }}</span>
+                {% endif %}
+            </a>
+            <a href="{{ url_for('notif.admin_announcements') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'notif.admin_announcements' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="megaphone" class="w-4 h-4 shrink-0"></i><span>Announcements</span>
+            </a>
+            <a href="{{ url_for('dashboard.admin_broadcast') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.admin_broadcast' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="mail" class="w-4 h-4 shrink-0"></i><span>Broadcast Email</span>
+            </a>
+            <a href="{{ url_for('dashboard.admin_broadcast_sms') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.admin_broadcast_sms' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="message-square" class="w-4 h-4 shrink-0"></i><span>Broadcast SMS</span>
+            </a>
+            <a href="{{ url_for('dashboard.admin_promo_codes') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.admin_promo_codes' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="gift" class="w-4 h-4 shrink-0"></i><span>Promo Codes</span>
+            </a>
+            <a href="{{ url_for('subscriptions.admin_smm') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint in ('subscriptions.admin_smm','subscriptions.admin_smm_orders') %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="trending-up" class="w-4 h-4 shrink-0"></i><span>SMM Services</span>
+            </a>
+            <a href="{{ url_for('subscriptions.admin_subscription_prices') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'subscriptions.admin_subscription_prices' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="tv" class="w-4 h-4 shrink-0"></i><span>Subscriptions</span>
+            </a>
+            <a href="{{ url_for('dashboard.my_prices') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'dashboard.my_prices' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="package" class="w-4 h-4 shrink-0"></i><span>Bundle Prices</span>
+            </a>
+            {% if checker_available %}
+            <a href="{{ url_for('checker.admin_checker_prices') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'checker.admin_checker_prices' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+                <span>Checker Prices</span>
+            </a>
+            <a href="{{ url_for('checker.admin_checker_history') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'checker.admin_checker_history' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="clock" class="w-4 h-4 shrink-0"></i>
+                <span>Checker History</span>
+            </a>
+            {% else %}
+            <a href="#"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/30 cursor-not-allowed">
+                <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+                <span>Checker Prices</span>
+                <span class="ml-auto text-[9px] font-bold bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded-full">Soon</span>
+            </a>
+            {% endif %}
+            {% endif %}
+        </nav>
+
+        <!-- Support + User -->
+        <div class="p-4 border-t border-white/10 space-y-3">
+            <div class="space-y-0.5">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-white/25 px-1 mb-1">Support</p>
+                <a href="https://whatsapp.com/channel/0029VbC5RcnF1YlJzBGURu0G" target="_blank"
+                    class="flex items-center space-x-2 px-2 py-1.5 rounded-lg text-xs text-green-400 hover:bg-white/10 transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                    </svg>
+                    <span>WhatsApp Channel</span>
+                </a>
+                <a href="mailto:{{ MAIL_USERNAME }}"
+                    class="flex items-center space-x-2 px-2 py-1.5 rounded-lg text-xs text-blue-400 hover:bg-white/10 transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                        <polyline points="22,6 12,13 2,6"/>
+                    </svg>
+                    <span>{{ MAIL_USERNAME }}</span>
+                </a>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-white/10">
+                <div>
+                    <p class="text-sm font-semibold text-white">{{ current_user.username }}</p>
+                    <p class="text-xs text-white/40 capitalize">{{ current_user.role }}</p>
+                </div>
+                <a href="{{ url_for('auth.logout') }}" class="p-2 text-white/40 hover:text-red-400 transition-colors" title="Logout">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+        <!-- Top bar with hamburger -->
+        <header class="h-14 flex items-center px-4 border-b border-white/10 bg-white/60 shrink-0">
+            <button onclick="toggleSidebar()" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all mr-3" title="Menu">
+                <!-- Inline SVG so it never depends on lucide load timing -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+                </svg>
+            </button>
+            <span class="font-semibold text-slate-700 text-sm truncate">
+                {% block page_title %}{% endblock %}
+            </span>
+            <div class="ml-auto flex items-center space-x-1">
+                <!-- Dark mode toggle — top right beside clock -->
+                <button onclick="toggleTheme()" id="themeToggle"
+                    class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition-all"
+                    title="Toggle dark/light mode">
+                    <!-- Sun icon (shown in dark mode) -->
+                    <svg id="iconSun" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                        <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                    </svg>
+                    <!-- Moon icon (shown in light mode) -->
+                    <svg id="iconMoon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                    </svg>
+                </button>
+                <!-- Refresh button -->
+                <button id="refreshBtn" onclick="showLoading();location.reload()" class="p-2 rounded-xl text-blue-400 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30 transition-all" title="Refresh dashboard">
+                    <!-- Inline SVG refresh -->
+                    <svg xmlns="http://www.w3.org/2000/svg" id="refreshIcon" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+                    </svg>
+                </button>
+                <!-- Live clock — HH:MM:SS -->
+                <span id="liveClock" class="text-xs text-slate-500 font-mono font-medium tabular-nums"></span>
+                <!-- Notification bell -->
+                <div class="relative">
+                    <button onclick="toggleNotifPanel()" id="notifBtn"
+                        class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition-all relative"
+                        title="Notifications">
+                        <!-- Inline SVG bell -->
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                        </svg>
+                        <span id="notifBadge" class="hidden absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center"></span>
+                    </button>
+                    <div id="notifPanel" class="hidden absolute right-0 top-10 w-80 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden">
+                        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+                            <span class="text-sm font-semibold text-slate-700">Notifications</span>
+                            <button onclick="markAllRead()" class="text-xs text-blue-600 hover:underline">Mark all read</button>
+                        </div>
+                        <div id="notifList" class="max-h-72 overflow-y-auto divide-y divide-slate-50">
+                            <p class="text-xs text-slate-400 text-center py-6">Loading…</p>
+                        </div>
+                    </div>
+                </div>
+                <span class="text-xs text-slate-500 font-medium px-1">GH₵{{ '%.2f'|format(wallet_balance|float if wallet_balance is defined else (current_user.wallet.balance|float if current_user.wallet else 0)) }}</span>
+                <a href="{{ url_for('dashboard.profile') }}"
+                    class="w-7 h-7 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-xs font-bold hover:opacity-80 transition-opacity"
+                    title="View Profile">
+                    {{ current_user.username[0].upper() }}
+                </a>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto">
+            <div class="p-6">
+            {% block page_content %}{% endblock %}
+            </div>
+            <footer class="px-6 py-4 border-t border-slate-100 text-center text-xs text-slate-400">
+                &copy; {{ current_year }} Best Data Offer Zone. All rights reserved.
+            </footer>
+        </main>
+    </div>
+</div>
+
+<script>
+// ── Live clock ────────────────────────────────────────────────────────────────
+(function() {
+    function updateClock() {
+        var el = document.getElementById('liveClock');
+        if (!el) return;
+        var now = new Date();
+        var rawH  = now.getUTCHours();
+        var h12   = rawH % 12;
+        if (h12 === 0) h12 = 12;
+        var utcH  = String(h12).padStart(2, '0');
+        var utcM  = String(now.getUTCMinutes()).padStart(2, '0');
+        var utcS  = String(now.getUTCSeconds()).padStart(2, '0');
+        var ampm  = rawH < 12 ? 'AM' : 'PM';
+        el.textContent = utcH + ':' + utcM + ':' + utcS + ' ' + ampm;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+})();
+
+function toggleSidebar() {
+    var sidebar = document.getElementById('sidebar');
+    var overlay = document.getElementById('sidebarOverlay');
+    if (!sidebar || !overlay) return;
+    var isOpen = sidebar.classList.contains('sidebar-open');
+    if (isOpen) {
+        sidebar.classList.remove('sidebar-open');
+        overlay.classList.add('hidden');
+    } else {
+        sidebar.classList.add('sidebar-open');
+        overlay.classList.remove('hidden');
+    }
+}
+window.addEventListener('resize', function() {
+    var o = document.getElementById('sidebarOverlay');
+    if (window.innerWidth >= 1024 && o) o.classList.add('hidden');
+});
+
+// ── Swipe from left edge to open sidebar ─────────────────────────────────────
+(function() {
+    var touchStartX = 0;
+    var touchStartY = 0;
+    var EDGE_ZONE   = 24;  // px from left edge that triggers the swipe
+    var MIN_SWIPE   = 60;  // minimum horizontal distance to count as a swipe
+    var MAX_VERT    = 60;  // maximum vertical drift allowed (so it's clearly horizontal)
+    var tracking    = false;
+
+    document.addEventListener('touchstart', function(e) {
+        var t = e.touches[0];
+        touchStartX = t.clientX;
+        touchStartY = t.clientY;
+        // Only track if finger starts within the edge zone
+        tracking = touchStartX <= EDGE_ZONE;
+    }, { passive: true });
+
+    document.addEventListener('touchend', function(e) {
+        if (!tracking) return;
+        tracking = false;
+        var t = e.changedTouches[0];
+        var dx = t.clientX - touchStartX;
+        var dy = Math.abs(t.clientY - touchStartY);
+        // Open if swiped right far enough and not too vertical
+        if (dx >= MIN_SWIPE && dy <= MAX_VERT && window.innerWidth < 1024) {
+            var sidebar = document.getElementById('sidebar');
+            var overlay = document.getElementById('sidebarOverlay');
+            if (sidebar && !sidebar.classList.contains('sidebar-open')) {
+                sidebar.classList.add('sidebar-open');
+                if (overlay) overlay.classList.remove('hidden');
+            }
+        }
+    }, { passive: true });
+
+    // Swipe left anywhere on the open sidebar to close it
+    var swipeCloseStartX = 0;
+    document.addEventListener('touchstart', function(e) {
+        swipeCloseStartX = e.touches[0].clientX;
+    }, { passive: true });
+
+    document.addEventListener('touchend', function(e) {
+        var sidebar = document.getElementById('sidebar');
+        if (!sidebar || !sidebar.classList.contains('sidebar-open')) return;
+        var dx = e.changedTouches[0].clientX - swipeCloseStartX;
+        var dy = Math.abs(e.changedTouches[0].clientY - e.touches[0]?.clientY || 0);
+        if (dx <= -60) {
+            sidebar.classList.remove('sidebar-open');
+            var overlay = document.getElementById('sidebarOverlay');
+            if (overlay) overlay.classList.add('hidden');
+        }
+    }, { passive: true });
+})();
+</script>
+<style>
+@media (max-width: 1023px) {
+    #sidebar { transform: translateX(-100%); }
+    #sidebar.sidebar-open { transform: translateX(0); }
+}
+
+/* Dashboard dark mode overrides */
+html.dark #sidebar { background-color: #1c1917 !important; border-color: rgba(120,113,108,.25) !important; }
+html.dark header.h-14 { background: rgba(28,25,23,.92) !important; border-color: rgba(120,113,108,.20) !important; }
+html.dark header .text-slate-600 { color: #a8a29e !important; }
+html.dark header .text-slate-500 { color: #a8a29e !important; }
+html.dark header .text-slate-700 { color: #f5f5f4 !important; }
+html.dark header .hover\:bg-slate-100:hover { background-color: rgba(120,113,108,.12) !important; }
+html.dark main footer { background: transparent !important; border-color: rgba(120,113,108,.15) !important; }
+html.dark #themeToggle { color: #f59e0b !important; }
+html.dark #themeToggle:hover { background-color: rgba(245,158,11,.12) !important; }
+html.dark header button[onclick="location.reload()"] { color: #f59e0b !important; }
+html.dark header button[onclick="location.reload()"]:hover { background-color: rgba(245,158,11,.12) !important; }
+
+@keyframes spin-once {
+    from { transform: rotate(0deg) scaleX(-1); }
+    to   { transform: rotate(360deg) scaleX(-1); }
+}
+#refreshIcon {
+    transform: scaleX(-1);
+}
+#refreshBtn:active #refreshIcon {
+    animation: spin-once 0.5s ease-out;
+}
+#refreshIcon.spinning {
+    animation: spin-once 0.8s linear infinite;
+}
+
+/* Loading Spinner */
+@keyframes spin-loader {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+}
+.spinner {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 2px solid rgba(59,130,246,0.2);
+    border-top-color: #3b82f6;
+    border-radius: 50%;
+    animation: spin-loader 0.6s linear infinite;
+}
+.spinner-sm {
+    width: 14px;
+    height: 14px;
+    border-width: 1.5px;
+}
+.spinner-lg {
+    width: 32px;
+    height: 32px;
+    border-width: 3px;
+}
+.spinner-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(255,255,255,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+}
+.spinner-overlay .spinner {
+    width: 40px;
+    height: 40px;
+    border-width: 4px;
+}
+.dark .spinner-overlay {
+    background: rgba(0,0,0,0.6);
+}
+
+/* Dashboard Card Entrance Animations */
+@keyframes fade-slide-up {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes fade-slide-left {
+    from {
+        opacity: 0;
+        transform: translateX(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+@keyframes fade-slide-right {
+    from {
+        opacity: 0;
+        transform: translateX(-12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+@keyframes fade-scale-in {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+.card-enter {
+    animation: fade-slide-up 0.4s ease-out both;
+}
+.card-enter-left {
+    animation: fade-slide-left 0.4s ease-out both;
+}
+.card-enter-right {
+    animation: fade-slide-right 0.4s ease-out both;
+}
+.card-enter-scale {
+    animation: fade-scale-in 0.35s ease-out both;
+}
+.card-stagger-1 { animation-delay: 0.05s; }
+.card-stagger-2 { animation-delay: 0.1s; }
+.card-stagger-3 { animation-delay: 0.15s; }
+.card-stagger-4 { animation-delay: 0.2s; }
+.card-stagger-5 { animation-delay: 0.25s; }
+.card-stagger-6 { animation-delay: 0.3s; }
+
+/* Auto-animate dashboard cards on scroll */
+main .bg-white.rounded-2xl {
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+}
+main .bg-white.rounded-2xl.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+main .bg-white.rounded-2xl.visible:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px rgba(15,23,42,0.08);
+}
+#sidebar nav a:not([href="#"]):hover {
+    transform: translateX(2px);
+}
+</style>
+
+<!-- Load lucide for sidebar nav icons (non-critical, after page renders) -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Scroll-triggered card animations using IntersectionObserver
+    var cards = document.querySelectorAll('main .bg-white.rounded-2xl');
+    if (cards.length > 0 && 'IntersectionObserver' in window) {
+        var observer = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+        cards.forEach(function(card, index) {
+            card.style.transitionDelay = (index % 6) * 0.05 + 's';
+            observer.observe(card);
+        });
+        // Immediately reveal cards already in viewport (observer may not fire for them on load)
+        setTimeout(function() {
+            cards.forEach(function(card) {
+                if (!card.classList.contains('visible')) {
+                    var rect = card.getBoundingClientRect();
+                    if (rect.top < window.innerHeight && rect.bottom > 0) {
+                        card.classList.add('visible');
+                        observer.unobserve(card);
+                    }
+                }
+            });
+        }, 0);
+    } else {
+        // Fallback: show all cards immediately
+        cards.forEach(function(card) {
+            card.classList.add('visible');
+        });
+    }
+
+if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+    } else {
+        var check = setInterval(function() {
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+                clearInterval(check);
+            }
+        }, 50);
+        setTimeout(function() { clearInterval(check); }, 3000);
+    }
+
+});
+</script>
+
+<script>
+// Notification bell
+function toggleNotifPanel() {
+    var panel = document.getElementById('notifPanel');
+    if (panel.classList.contains('hidden')) {
+        panel.classList.remove('hidden');
+        loadNotifications();
+    } else {
+        panel.classList.add('hidden');
+    }
+}
+document.addEventListener('click', function(e) {
+    var btn = document.getElementById('notifBtn');
+    var panel = document.getElementById('notifPanel');
+    if (btn && panel && !btn.contains(e.target) && !panel.contains(e.target)) {
+        panel.classList.add('hidden');
+    }
+});
+function loadNotifications() {
+    fetch('/api/notifications')
+        .then(r => r.json())
+        .then(data => {
+            var badge = document.getElementById('notifBadge');
+            if (badge) {
+                if (data.unread > 0) {
+                    badge.textContent = data.unread > 9 ? '9+' : data.unread;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+            var list = document.getElementById('notifList');
+            if (!list) return;
+            if (!data.notifications.length) {
+                list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">No notifications</p>';
+                return;
+            }
+            var typeColors = { success:'text-green-600', error:'text-red-500', warning:'text-amber-500', info:'text-blue-500' };
+            list.innerHTML = data.notifications.map(n => `
+                <div class="px-4 py-3 ${n.is_read ? '' : 'bg-blue-50/50'} hover:bg-slate-50 cursor-pointer"
+                     onclick="readNotif(${n.id}, '${n.link || ''}')">
+                    <p class="text-xs font-medium text-slate-700 leading-snug">${n.message}</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">${n.date}</p>
+                </div>`).join('');
+        })
+        .catch(() => {});
+}
+function readNotif(id, link) {
+    fetch('/api/notifications/read', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id: id})
+    }).then(() => {
+        if (link) window.location.href = link;
+        else loadNotifications();
+    });
+}
+function markAllRead() {
+    fetch('/api/notifications/read', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({})
+    }).then(() => loadNotifications());
+}
+// Poll unread count every 60s
+(function() {
+    function pollBadge() {
+        fetch('/api/notifications')
+            .then(r => r.json())
+            .then(data => {
+                var badge = document.getElementById('notifBadge');
+                if (!badge) return;
+                if (data.unread > 0) {
+                    badge.textContent = data.unread > 9 ? '9+' : data.unread;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }).catch(() => {});
+    }
+    pollBadge();
+    setInterval(pollBadge, 300000);
+})();
+
+// Keep refresh icon spinning while page reloads
+(function() {
+    var btn  = document.getElementById('refreshBtn');
+    var icon = document.getElementById('refreshIcon');
+    if (!btn || !icon) return;
+
+    function spinOnce() {
+        icon.classList.remove('spinning');
+        icon.style.animation = 'none';
+        void icon.offsetWidth;
+        icon.style.animation = 'spin-once 0.5s ease-out';
+    }
+
+    // desktop: :active CSS handles the one-shot spin
+    // mobile:  touchstart fires the one-shot spin explicitly
+    btn.addEventListener('touchstart', function() {
+        spinOnce();
+    }, { passive: true });
+
+    // keep spinning while the page is being torn down (reload / navigate)
+    window.addEventListener('pagehide',     function() { icon.classList.add('spinning'); });
+    window.addEventListener('beforeunload', function() { icon.classList.add('spinning');   });
+    // remove stuck spinning state when page is restored from bfcache (back/forward navigation)
+    window.addEventListener('pageshow',     function() { icon.classList.remove('spinning'); });
+})();
+</script>
+
+<script>
+// ── Button Loading Spinner ───────────────────────────────────────────────────
+window.setButtonLoading = function(btn) {
+    if (!btn || btn.disabled) return btn;
+    btn.setAttribute('data-original-html', btn.innerHTML);
+    btn.innerHTML = '<span class="spinner spinner-sm"></span> Loading...';
+    return btn;
+};
+window.restoreButton = function(btn) {
+    if (!btn || !btn.getAttribute('data-original-html')) return;
+    btn.innerHTML = btn.getAttribute('data-original-html');
+    btn.removeAttribute('data-original-html');
+    btn.disabled = false;
+};
+</script>
+
+{% block scripts %}{% endblock %}
+
+<!-- Hide the floating bottom-left theme toggle from base.html — dashboard has its own in the topbar -->
+<style>
+button[data-floating="true"] { display: none !important; }
+</style>
+
+<!-- WhatsApp Channel Popup — shown to all users, once per day -->
+<div id="waPopup" style="display:none;position:fixed;bottom:24px;right:24px;z-index:9999;width:300px;max-width:calc(100vw - 32px);">
+    <div style="background:#fff;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,0.18);border:1px solid #e2e8f0;padding:20px;position:relative;">
+        <button onclick="dismissWaPopup()" style="position:absolute;top:10px;right:10px;background:none;border:none;cursor:pointer;color:#94a3b8;font-size:20px;line-height:1;padding:4px;">✕</button>
+        <div style="display:flex;align-items:flex-start;gap:12px;">
+            <div style="width:44px;height:44px;background:#dcfce7;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:22px;">💬</div>
+            <div>
+                <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#1e293b;">Join our WhatsApp Channel</p>
+                <p style="margin:0 0 14px;font-size:12px;color:#64748b;line-height:1.5;">Get updates, new bundles and tips directly on WhatsApp.</p>
+                <a href="https://whatsapp.com/channel/0029VbC5RcnF1YlJzBGURu0G" target="_blank"
+                    onclick="dismissWaPopup()"
+                    style="display:inline-flex;align-items:center;gap:6px;background:#22c55e;color:#fff;font-size:13px;font-weight:700;padding:9px 18px;border-radius:10px;text-decoration:none;">
+                    🔗 Join Now
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function() {
+    var KEY      = 'wa_popup_last_shown';
+    var ONE_DAY  = 24 * 60 * 60 * 1000;
+    var last     = parseInt(localStorage.getItem(KEY) || '0', 10);
+    var now      = Date.now();
+    // Show if never shown, or more than 24h ago
+    if (now - last > ONE_DAY) {
+        setTimeout(function() {
+            var el = document.getElementById('waPopup');
+            if (el) el.style.display = 'block';
+        }, 2000);
+    }
+})();
+function dismissWaPopup() {
+    localStorage.setItem('wa_popup_last_shown', Date.now().toString());
+    var el = document.getElementById('waPopup');
+    if (el) {
+        el.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(10px)';
+        setTimeout(function() { el.style.display = 'none'; }, 300);
+    }
+}
+
+</script>
+
+{% endblock %}

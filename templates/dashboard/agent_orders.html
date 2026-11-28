@@ -1,0 +1,392 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}My Orders{% endblock %}
+{% block page_content %}
+
+{% if delivery_card and delivery_card.status != 'idle' %}
+{% include 'dashboard/_delivery_tracker.html' %}
+{% endif %}
+
+<div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold">My Orders</h1>
+    <div class="flex items-center space-x-3 text-sm">
+        <div class="bg-green-50 border border-green-200 rounded-xl px-4 py-2 text-center">
+            <p class="text-[10px] font-bold uppercase text-green-500 tracking-wide">Revenue</p>
+            <p class="font-bold text-green-700">GH₵{{ '%.2f'|format(total_revenue) }}</p>
+        </div>
+        <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2 text-center">
+            <p class="text-[10px] font-bold uppercase text-blue-500 tracking-wide">Cost</p>
+            <p class="font-bold text-blue-700">GH₵{{ '%.2f'|format(total_cost) }}</p>
+        </div>
+        <div class="bg-purple-50 border border-purple-200 rounded-xl px-4 py-2 text-center">
+            <p class="text-[10px] font-bold uppercase text-purple-500 tracking-wide">Profit</p>
+            <p class="font-bold text-purple-700">GH₵{{ '%.2f'|format(total_profit) }}</p>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs (agents/admins only) -->
+{% if current_user.role in ('admin', 'agent') %}
+<div class="flex space-x-1 mb-5 bg-slate-100 p-1 rounded-xl w-fit overflow-x-auto">
+    {% if current_user.role == 'admin' %}
+    <a href="{{ url_for('dashboard.agent_orders', tab='own') }}"
+        class="px-4 py-2 text-sm font-semibold rounded-lg transition-all whitespace-nowrap
+        {% if tab == 'own' %}bg-white text-slate-800 shadow-sm{% else %}text-slate-500 hover:text-slate-700{% endif %}">
+        My Orders
+    </a>
+    {% endif %}
+    <a href="{{ url_for('dashboard.agent_orders', tab='link') }}"
+        class="px-4 py-2 text-sm font-semibold rounded-lg transition-all whitespace-nowrap
+        {% if tab == 'link' %}bg-white text-slate-800 shadow-sm{% else %}text-slate-500 hover:text-slate-700{% endif %}">
+        Purchase Link Orders
+    </a>
+    <a href="{{ url_for('dashboard.agent_orders', tab='subagent') }}"
+        class="px-4 py-2 text-sm font-semibold rounded-lg transition-all whitespace-nowrap
+        {% if tab == 'subagent' %}bg-white text-slate-800 shadow-sm{% else %}text-slate-500 hover:text-slate-700{% endif %}">
+        Subagent Orders
+    </a>
+</div>
+{% endif %}
+
+<!-- Filters -->
+<form method="GET" class="flex flex-wrap gap-2 mb-5">
+    <input type="hidden" name="tab" value="{{ tab }}">
+
+    <input type="text" name="q" value="{{ search }}" placeholder="Search ref or recipient…"
+        class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white w-48">
+
+    <select name="network" class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <option value="">All Networks</option>
+        {% for net in networks %}
+        <option value="{{ net }}" {% if network_filter == net %}selected{% endif %}>{{ net }}</option>
+        {% endfor %}
+    </select>
+
+    <select name="volume" class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <option value="">All Packages</option>
+        {% for v in bundle_volumes %}
+        <option value="{{ v }}" {% if volume_filter == v %}selected{% endif %}>{{ v }}</option>
+        {% endfor %}
+    </select>
+
+    <select name="status" class="px-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <option value="">All Statuses</option>
+        <option value="completed"  {% if status_filter == 'completed'  %}selected{% endif %}>Completed</option>
+        <option value="pending"    {% if status_filter == 'pending'    %}selected{% endif %}>Pending</option>
+        <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>Processing</option>
+        <option value="on_hold"    {% if status_filter == 'on_hold'    %}selected{% endif %}>On Hold</option>
+        <option value="failed"     {% if status_filter == 'failed'     %}selected{% endif %}>Failed</option>
+        <option value="refunded"   {% if status_filter == 'refunded'   %}selected{% endif %}>Refunded</option>
+    </select>
+
+    <button type="submit" onclick="setButtonLoading(this)" class="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700">Filter</button>
+    {% if search or status_filter or network_filter or volume_filter %}
+    <a href="{{ url_for('dashboard.agent_orders', tab=tab) }}"
+        class="px-4 py-2 bg-slate-100 text-slate-600 text-sm font-semibold rounded-xl hover:bg-slate-200">Clear</a>
+    {% endif %}
+</form>
+
+<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden overflow-x-auto">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 border-b border-slate-200">
+            <tr>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Reference</th>
+                {% if tab == 'subagent' %}
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Subagent</th>
+                {% endif %}
+                {% if tab == 'link' and current_user.role == 'admin' %}
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Agent</th>
+                {% endif %}
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Network</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Package</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Recipient</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Amount</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Cost</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Status</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Date</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-500">Elapsed</th>
+                <th class="px-4 py-3"></th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for tx in orders %}
+            <tr class="hover:bg-slate-50" data-status="{{ tx.status }}" data-tx-id="{{ tx.id }}">
+                <td class="px-4 py-3 font-mono text-xs text-slate-400">
+                    {{ tx.reference }}
+                    {% if tx.retry_count and tx.retry_count > 0 %}
+                    <span class="block text-[10px] text-slate-400">retry #{{ tx.retry_count }}</span>
+                    {% endif %}
+                </td>
+                {% if tab == 'subagent' %}
+                <td class="px-4 py-3 font-semibold text-slate-700">{{ subagent_map.get(tx.user_id, '—') }}</td>
+                {% endif %}
+                {% if tab == 'link' and current_user.role == 'admin' %}
+                <td class="px-4 py-3 font-semibold text-slate-700">{{ subagent_map.get(tx.sold_by, '—') }}</td>
+                {% endif %}
+                <td class="px-4 py-3 font-semibold">{{ tx.network }}</td>
+                <td class="px-4 py-3">{{ tx.volume }}</td>
+                <td class="px-4 py-3">{{ tx.recipient }}</td>
+                <td class="px-4 py-3 font-semibold">GH₵{{ '%.2f'|format(tx.amount|float) }}</td>
+                <td class="px-4 py-3 text-slate-500">GH₵{{ '%.2f'|format((tx.cost or 0)|float) }}</td>
+                <td class="px-4 py-3">
+                    <span id="status-{{ tx.id }}" class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                        {% if tx.status == 'completed' %}bg-green-100 text-green-600
+                        {% elif tx.status == 'failed' %}bg-red-100 text-red-600
+                        {% elif tx.status == 'refunded' %}bg-orange-100 text-orange-600
+                        {% elif tx.status == 'on_hold' %}bg-yellow-100 text-yellow-700
+                        {% elif tx.status == 'processing' %}bg-blue-100 text-blue-600
+                        {% elif tx.status == 'pending' %}bg-amber-100 text-amber-600
+                        {% elif tx.status == 'awaiting_payment' %}bg-purple-100 text-purple-600
+                        {% else %}bg-slate-100 text-slate-500{% endif %}">
+                        {% if tx.status == 'awaiting_payment' %}Awaiting Payment{% elif tx.status == 'on_hold' %}On Hold{% else %}{{ tx.status }}{% endif %}
+                    </span>
+                    {% if tx.datawax_order and tx.status in ('pending', 'processing', 'on_hold') %}
+                    <button onclick="refreshOne({{ tx.id }})" title="Refresh status"
+                        class="ml-1 text-slate-400 hover:text-blue-600 transition-colors align-middle">
+                        <svg id="spin-{{ tx.id }}" xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                        </svg>
+                    </button>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3 text-slate-400 text-xs whitespace-nowrap" data-created-at="{{ tx.created_at.isoformat() }}">{{ tx.created_at.strftime('%d %b %Y %H:%M') }}</td>
+                <td class="px-4 py-3 text-slate-400 text-xs tabular-nums whitespace-nowrap elapsed-cell" data-created-at="{{ tx.created_at.isoformat() }}">—</td>
+            {% set tx_amount = 'GH₵' ~ ('%.2f' % tx.amount|float) %}
+            {% set tx_date = tx.created_at.strftime('%d %b %Y %H:%M') %}
+                <td class="px-4 py-3">
+                    <button
+                        onclick="copyOrder(this,
+                            '{{ tx.reference }}',
+                            '{{ tx.network }}',
+                            '{{ tx.volume }}',
+                            '{{ tx.recipient }}',
+                            '{{ tx_amount }}',
+                            '{{ tx.status }}',
+                            '{{ tx_date }}')"
+                        title="Copy order details"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                        </svg>
+                    </button>
+                    {% if current_user.role == 'agent' and tx.payment_method == 'api' and tx.status in ('failed', 'refunded') %}
+                    <button onclick="retryOrder({{ tx.id }}, this, {{ 'true' if tx.wallet_refunded else 'false' }})"
+                        title="Retry API order"
+                        class="px-2 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 transition-all text-xs font-bold">
+                        ↻
+                    </button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="{% if tab == 'subagent' or (tab == 'link' and current_user.role == 'admin') %}10{% else %}9{% endif %}"
+                    class="px-6 py-12 text-center text-slate-400">No orders found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="text-xs text-slate-400 mt-3">{{ orders|length }} order(s) shown</p>
+
+{% if orders %}
+<button onclick="refreshAll()" id="refreshAllBtn"
+    class="mt-3 flex items-center space-x-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition-all">
+    <svg id="refreshAllIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+    </svg>
+    <span id="refreshAllText">Refresh All Pending</span>
+</button>
+{% endif %}
+
+{% endblock %}
+{% block scripts %}
+<script>
+function copyOrder(btn, ref, network, volume, recipient, amount, status, date) {
+    var text = [
+        'Reference: ' + ref,
+        'Network:   ' + network,
+        'Package:   ' + volume,
+        'Recipient: ' + recipient,
+        'Amount:    ' + amount,
+        'Status:    ' + status,
+        'Date:      ' + date
+    ].join('\n');
+    navigator.clipboard.writeText(text).then(function() {
+        var icon = btn.querySelector('i');
+        if (icon) { icon.setAttribute('data-lucide', 'check'); lucide.createIcons(); }
+        btn.classList.add('text-green-600');
+        setTimeout(function() {
+            if (icon) { icon.setAttribute('data-lucide', 'copy'); lucide.createIcons(); }
+            btn.classList.remove('text-green-600');
+        }, 2000);
+    });
+}
+
+function statusClass(s) {
+    if (s === 'completed')  return 'bg-green-100 text-green-600';
+    if (s === 'failed')     return 'bg-red-100 text-red-600';
+    if (s === 'on_hold')    return 'bg-yellow-100 text-yellow-700';
+    if (s === 'processing') return 'bg-blue-100 text-blue-600';
+    return 'bg-amber-100 text-amber-600';
+}
+
+function applyUpdate(item) {
+    var el = document.getElementById('status-' + item.id);
+    if (el) {
+        el.textContent = item.status === 'on_hold' ? 'On Hold' : item.status;
+        el.className = 'text-[10px] font-bold uppercase px-2 py-1 rounded-full ' + statusClass(item.status);
+        // Hide refresh button once terminal
+        if (item.status !== 'pending' && item.status !== 'processing' && item.status !== 'on_hold') {
+            var btn = el.nextElementSibling;
+            if (btn) btn.remove();
+        }
+        // Update row data-status so polling selector stays accurate
+        var row = document.querySelector('[data-tx-id="' + item.id + '"]');
+        if (row) row.setAttribute('data-status', item.status);
+    }
+}
+
+function refreshOne(txId) {
+    var icon = document.getElementById('spin-' + txId);
+    if (icon) icon.classList.add('animate-spin');
+    fetch('{{ url_for("dashboard.sync_order_status") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': ''},
+        body: JSON.stringify({tx_id: txId})
+    })
+    .then(r => r.json())
+    .then(data => {
+        (data.updated || []).forEach(applyUpdate);
+    })
+    .catch(function(){})
+    .finally(function() {
+        if (icon) icon.classList.remove('animate-spin');
+    });
+}
+
+function refreshAll() {
+    var btn  = document.getElementById('refreshAllBtn');
+    var icon = document.getElementById('refreshAllIcon');
+    var text = document.getElementById('refreshAllText');
+    if (btn) btn.disabled = true;
+    if (icon) icon.classList.add('animate-spin');
+    if (text) text.textContent = 'Refreshing…';
+    fetch('{{ url_for("dashboard.sync_order_status") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({})
+    })
+    .then(r => r.json())
+    .then(data => {
+        (data.updated || []).forEach(applyUpdate);
+        if (text) text.textContent = 'Done — ' + (data.updated || []).length + ' updated';
+        setTimeout(function() {
+            if (text) text.textContent = 'Refresh All Pending';
+            if (btn) btn.disabled = false;
+        }, 3000);
+    })
+    .catch(function() {
+        if (text) text.textContent = 'Refresh All Pending';
+        if (btn) btn.disabled = false;
+    })
+    .finally(function() {
+        if (icon) icon.classList.remove('animate-spin');
+    });
+}
+
+function retryOrder(txId, btn, wasRefunded) {
+    var message = wasRefunded
+        ? 'Retry this API order? It will be charged again at the current API price.'
+        : 'Retry this API order? The existing charge will be reused; you will not be charged again.';
+    if (!confirm(message)) return;
+    btn.disabled = true;
+    btn.textContent = 'Retrying…';
+    fetch('{{ url_for("dashboard.admin_retry_order") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tx_id: txId})
+    })
+    .then(function(response) { return response.json(); })
+    .then(function(data) {
+        if (data.success) {
+            btn.textContent = '✓';
+            setTimeout(function() { location.reload(); }, 1200);
+        } else if (data.status === 'pending') {
+            alert(data.error || 'The order remains pending. Refresh its status before retrying.');
+            btn.disabled = true;
+            btn.textContent = 'Pending';
+        } else {
+            alert('Error: ' + (data.error || 'Retry failed'));
+            btn.disabled = false;
+            btn.textContent = '↻';
+        }
+    })
+    .catch(function() {
+        alert('Request failed');
+        btn.disabled = false;
+        btn.textContent = '↻';
+    });
+}
+
+// ── Auto-poll pending/processing orders every 30s ────────────────────────────
+(function() {
+    var hasPending = document.querySelectorAll('[data-status="processing"],[data-status="pending"],[data-status="on_hold"]').length > 0;
+    if (!hasPending) return;
+
+    var pollTimer;
+
+    function pollOrders() {
+        fetch('{{ url_for("dashboard.sync_order_status") }}', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({})
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            (data.updated || []).forEach(applyUpdate);
+        })
+        .catch(function() {});
+    }
+
+    pollTimer = setInterval(pollOrders, 30000);
+
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+            clearInterval(pollTimer);
+        } else {
+            pollOrders();
+            pollTimer = setInterval(pollOrders, 30000);
+        }
+    });
+})();
+
+// ── Elapsed-time ticking on every row ──────────────────────────────────────────
+(function(){
+    function tick() {
+        var cells = document.querySelectorAll('.elapsed-cell[data-created-at]');
+        cells.forEach(function(cell){
+            var iso = cell.getAttribute('data-created-at');
+            if (!iso) return;
+            var created = new Date(iso).getTime();
+            if (isNaN(created)) return;
+            var diffSec = Math.floor((Date.now() - created) / 1000);
+            var days  = Math.floor(diffSec / 86400);
+            var hours = Math.floor((diffSec % 86400) / 3600);
+            var mins  = Math.floor((diffSec % 3600) / 60);
+            var secs  = diffSec % 60;
+            var txt;
+            if (days  > 0)            txt = days  + 'd ' + hours + 'h ago';
+            else if (hours > 0)       txt = hours + 'h ' + mins  + 'm ago';
+            else if (mins  > 0)       txt = mins  + 'm ' + secs  + 's ago';
+            else                      txt = secs  + 's ago';
+            cell.textContent = txt;
+        });
+    }
+    tick();
+    setInterval(tick, 1000);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.kilo/
+.php-preview-router.php
+__pycache__/
+*.py[cod]
+instance/
+tmp/
+*.log
+*.zip
+*.sql

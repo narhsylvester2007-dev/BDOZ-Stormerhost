@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}Track Order{% endblock %}
+{% block content %}
+<div class="min-h-screen flex items-center justify-center px-4 py-12">
+<div class="w-full max-w-md">
+    <div class="text-center mb-8">
+        <img src="{{ url_for('static', filename='logo.png') }}?v=2" alt="Best Data Offer Zone" class="h-14 w-auto mx-auto mb-4">
+        <h1 class="text-2xl font-bold">Track Your Order</h1>
+        <p class="text-slate-500 text-sm mt-1">Enter your reference ID or phone number</p>
+    </div>
+
+    <!-- Track by reference -->
+    <div class="glass-card rounded-2xl p-6 mb-4">
+        <form method="POST" class="space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Order Reference ID</label>
+                <input type="text" name="reference" value="{{ ref }}" required
+                    placeholder="e.g. PB_ABC123XYZ"
+                    class="glass-input w-full px-4 py-3 rounded-xl transition-all">
+                <p class="text-xs text-slate-400 mt-1">You received this ID after placing your order</p>
+            </div>
+            <button type="submit" class="glass-btn ripple w-full text-white font-bold py-3 rounded-xl">
+                Track Order
+            </button>
+        </form>
+    </div>
+
+    <!-- Track by phone number -->
+    <div class="glass-card rounded-2xl p-6 mb-4">
+        <h2 class="font-semibold text-sm mb-3">📱 Order History by Phone Number</h2>
+        <form method="GET" class="flex gap-2">
+            <input type="tel" name="phone" value="{{ phone }}" placeholder="e.g. 0241234567"
+                class="flex-1 glass-input px-4 py-3 rounded-xl transition-all text-sm">
+            <button type="submit" class="px-4 py-3 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700">
+                Search
+            </button>
+        </form>
+        {% if phone and orders_by_phone %}
+        <div class="mt-4 space-y-2">
+            {% for o in orders_by_phone %}
+            <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <div>
+                    <p class="text-sm font-semibold">{{ o.network }} {{ o.volume }} → {{ o.recipient }}</p>
+                    <p class="text-xs text-slate-400">{{ o.reference }} · {{ o.created_at.strftime('%d %b %Y %H:%M') }}</p>
+                </div>
+                <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full ml-2 shrink-0
+                    {% if o.status == 'completed' %}bg-green-100 text-green-600
+                    {% elif o.status == 'failed' %}bg-red-100 text-red-600
+                    {% elif o.status == 'on_hold' %}bg-yellow-100 text-yellow-700
+                    {% elif o.status == 'processing' %}bg-blue-100 text-blue-600
+                    {% else %}bg-amber-100 text-amber-600{% endif %}">
+                    {% if o.status == 'on_hold' %}On Hold{% else %}{{ o.status.replace('_', ' ') }}{% endif %}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+        {% elif phone %}
+        <p class="text-xs text-slate-400 mt-3 text-center">No orders found for {{ phone }}</p>
+        {% endif %}
+    </div>
+
+    {% if result == 'not_found' %}
+    <div class="p-4 bg-red-50 border border-red-200 rounded-2xl text-center">
+        <p class="text-red-600 font-semibold text-sm">❌ Order not found</p>
+        <p class="text-red-500 text-xs mt-1">Please check your reference ID and try again</p>
+    </div>
+
+    {% elif result %}
+    <div class="glass-card rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="font-bold text-lg">Order Details</h2>
+            <span class="text-xs font-bold uppercase px-3 py-1.5 rounded-full
+                {% if result.status == 'completed' %}bg-green-100 text-green-600
+                {% elif result.status == 'failed' %}bg-red-100 text-red-600
+                {% elif result.status == 'on_hold' %}bg-yellow-100 text-yellow-700
+                {% else %}bg-amber-100 text-amber-600{% endif %}">
+                {% if result.status == 'on_hold' %}On Hold{% else %}{{ result.status.replace('_', ' ') }}{% endif %}
+            </span>
+        </div>
+        <div class="space-y-3 text-sm">
+            <div class="flex justify-between py-2 border-b border-slate-100">
+                <span class="text-slate-500">Reference</span>
+                <span class="font-mono font-semibold text-xs">{{ result.reference }}</span>
+            </div>
+            {% if result.network != 'TOPUP' %}
+            <div class="flex justify-between py-2 border-b border-slate-100">
+                <span class="text-slate-500">Network</span>
+                <span class="font-semibold">{{ result.network }}</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-slate-100">
+                <span class="text-slate-500">Bundle</span>
+                <span class="font-semibold">{{ result.volume }}</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-slate-100">
+                <span class="text-slate-500">Recipient</span>
+                <span class="font-semibold">{{ result.recipient }}</span>
+            </div>
+            {% endif %}
+            <div class="flex justify-between py-2 border-b border-slate-100">
+                <span class="text-slate-500">Amount</span>
+                <span class="font-bold text-green-600">GH₵{{ '%.2f'|format(result.amount|float) }}</span>
+            </div>
+            <div class="flex justify-between py-2">
+                <span class="text-slate-500">Date</span>
+                <span class="text-slate-600">{{ result.created_at.strftime('%d %b %Y %H:%M') }}</span>
+            </div>
+        </div>
+        {% if result.network != 'TOPUP' %}
+        {% if delivery_sync_warning %}<p role="status" class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{{ delivery_sync_warning }}</p>{% endif %}
+        <div class="mt-5 rounded-xl border border-slate-200 bg-white/70 p-4">
+            <h3 class="font-bold text-sm mb-4">Delivery timeline</h3>
+            <ol class="relative ml-1 border-l-2 border-slate-200 pl-5 space-y-4">
+                <li class="relative">
+                    <span class="absolute -left-[27px] top-1 h-3 w-3 rounded-full bg-blue-500 ring-4 ring-white"></span>
+                    <p class="text-xs font-bold text-slate-700">Order received</p>
+                    <p class="text-xs text-slate-500 mt-1">Order submitted to BDOZ.</p>
+                    <time class="text-[10px] text-slate-400">{{ result.created_at.strftime('%d %b %Y %H:%M') }}</time>
+                </li>
+                {% for event in delivery_events %}
+                <li class="relative">
+                    <span class="absolute -left-[27px] top-1 h-3 w-3 rounded-full {% if event.status == 'completed' %}bg-green-500{% elif event.status in ('failed', 'refunded') %}bg-red-500{% elif event.status == 'on_hold' %}bg-yellow-500{% else %}bg-blue-500{% endif %} ring-4 ring-white"></span>
+                    <p class="text-xs font-bold text-slate-700">{{ event.status|replace('_', ' ')|title }}</p>
+                    <p class="text-xs text-slate-500 mt-1">{{ event.message }}</p>
+                    <time class="text-[10px] text-slate-400" datetime="{{ event.created_at.isoformat() }}">{{ event.created_at.strftime('%d %b %Y %H:%M') }}</time>
+                </li>
+                {% else %}
+                <li class="relative">
+                    <span class="absolute -left-[27px] top-1 h-3 w-3 rounded-full bg-blue-500 ring-4 ring-white"></span>
+                    <p class="text-xs font-bold text-slate-700">{{ result.status|replace('_', ' ')|title }}</p>
+                    <p class="text-xs text-slate-500 mt-1">Current recorded order status.</p>
+                </li>
+                {% endfor %}
+            </ol>
+        </div>
+        {% endif %}
+        {% if result.status == 'completed' %}
+        <div class="mt-4 p-3 bg-green-50 border border-green-200 rounded-xl text-center">
+            <p class="text-green-700 font-semibold text-sm">✅ Data delivered successfully!</p>
+        </div>
+        {% elif result.status in ('pending', 'processing', 'on_hold') %}
+        <div class="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-center">
+            <p class="text-amber-700 font-semibold text-sm">⏳ Order is being processed...</p>
+            <form method="POST" class="mt-2">
+                <input type="hidden" name="reference" value="{{ ref }}">
+                <button type="submit" class="text-xs text-amber-600 hover:underline font-semibold">Refresh Status</button>
+            </form>
+        </div>
+        {% elif result.status == 'on_hold' %}
+        <div class="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-xl text-center">
+            <p class="text-yellow-800 font-semibold text-sm">Your number is waiting to be verified by the provider.</p>
+            <p class="text-yellow-700 text-xs mt-1">We'll update your order status when the provider responds.</p>
+            <form method="POST" class="mt-2">
+                <input type="hidden" name="reference" value="{{ ref }}">
+                <button type="submit" class="text-xs text-yellow-700 hover:underline font-semibold">Refresh Status</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <p class="text-center text-xs text-slate-400 mt-6">
+        <a href="{{ url_for('auth.login') }}" class="hover:text-blue-600">← Back to Login</a>
+    </p>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% if delivery_card and delivery_card.status != 'idle' %}
+<style>
+  .delivery-widget { position:relative; isolation:isolate; overflow:hidden; padding:clamp(20px,3vw,30px); margin-bottom:24px; border:1px solid #31527e; border-radius:24px; background:radial-gradient(circle at 90% 0%,#2563eb75,transparent 37%),linear-gradient(130deg,#0f1d39,#142d52 70%,#102139); box-shadow:0 18px 42px #0f172a24; color:#f8fafc; }
+  .delivery-widget::after { position:absolute; z-index:-1; right:-45px; top:-90px; width:240px; height:240px; border:1px solid #93c5fd30; border-radius:50%; box-shadow:0 0 0 32px #93c5fd0d,0 0 0 64px #93c5fd08; content:""; pointer-events:none; }
+  .delivery-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px; }
+  .delivery-title { display:flex; align-items:center; gap:13px; min-width:0; }
+  .delivery-icon { display:grid; flex:none; width:46px; height:46px; place-items:center; border:1px solid #93c5fd55; border-radius:15px; background:#60a5fa25; color:#bfdbfe; }
+  .delivery-icon svg { width:24px; height:24px; }
+  .delivery-heading h2 { color:#fff; font-size:19px; font-weight:800; margin:3px 0 0; }
+  .delivery-eyebrow { color:#93c5fd; text-transform:uppercase; font-weight:800; font-size:10px; letter-spacing:.14em; }
+  .delivery-badge { display:inline-flex; align-items:center; gap:7px; border:1px solid #67e8f955; border-radius:999px; padding:7px 11px; font-size:11px; font-weight:800; background:#0e749044; color:#cffafe; }
+  .delivery-badge::before { width:7px; height:7px; border-radius:50%; background:#67e8f9; box-shadow:0 0 0 4px #67e8f920; content:""; }
+  .delivery-detail { color:#d5e5f7; font-size:13px; line-height:1.6; margin:18px 0; overflow-wrap:anywhere; }
+  .delivery-info { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .delivery-info-card { min-width:0; padding:14px; border:1px solid #ffffff24; border-radius:15px; background:#ffffff0d; }
+  .delivery-info-label { display:block; margin-bottom:7px; color:#a5bdd8; font-size:10px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; }
+  .delivery-info p { margin:0; color:#f1f5f9; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+  .delivery-updated { margin:15px 0 0; font-size:11px; color:#b5c8df; }
+  @media(max-width:600px) { .delivery-info { grid-template-columns:1fr; } .delivery-info-card { padding:12px 14px; } }
+</style>
+<section class="delivery-widget" aria-label="Delivery tracker">
+  <div class="delivery-heading"><div class="delivery-title"><span class="delivery-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12v10H3zM15 10h3l3 3v3h-6z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="17.5" cy="17.5" r="1.5"/></svg></span><div><span class="delivery-eyebrow">BDOZ delivery</span><h2>Delivery tracker</h2></div></div><span class="delivery-badge" id="deliveryBadge">{{ delivery_card.label }}</span></div>
+  <p class="delivery-detail" id="deliveryMessage">{% if delivery_card.status in ('pending', 'processing') %}An order is in progress. Delivery times can vary.{% else %}Check the latest recorded delivery activity below.{% endif %}</p>
+  <div class="delivery-info">
+    <div class="delivery-info-card"><span class="delivery-info-label">Checking now</span><p id="deliveryChecking">{% if delivery_card.checking_ref != '—' %}Tracking: {{ delivery_card.checking_ref }}{% else %}No current order selected{% endif %}</p></div>
+    <div class="delivery-info-card"><span class="delivery-info-label">Last delivered</span><p id="deliveryLast">{% if delivery_card.last_delivered_ref != '—' %}Last delivered: {{ delivery_card.last_delivered_ref }}{% else %}No recent delivery recorded{% endif %}</p></div>
+    <div class="delivery-info-card"><span class="delivery-info-label">Delivery time</span><p id="deliveryWait">{{ delivery_card.current_wait or 'Delivery times can vary.' }}</p></div>
+  </div>
+  <p class="delivery-updated" id="deliveryUpdated">Last checked: {{ delivery_card.last_checked }}</p>
+</section>
+<script>
+function refreshDelivery() {
+  fetch({{ url_for('dashboard.api_delivery_tracker')|tojson }}, {cache:'no-store'})
+    .then(function(response) { if (!response.ok) throw new Error('Status unavailable'); return response.json(); })
+    .then(function(data) {
+      document.getElementById('deliveryBadge').textContent = data.label || (data.status || 'Unknown').replace(/_/g, ' ');
+      document.getElementById('deliveryMessage').textContent = ['pending', 'processing'].includes(data.status)
+        ? 'An order is in progress. Delivery times can vary.'
+        : 'Check the latest recorded delivery activity below.';
+      document.getElementById('deliveryChecking').textContent = data.checking_ref && data.checking_ref !== '—' ? 'Tracking: ' + data.checking_ref : 'No current order selected';
+      document.getElementById('deliveryLast').textContent = data.last_delivered_ref && data.last_delivered_ref !== '—' ? 'Last delivered: ' + data.last_delivered_ref : 'No recent delivery recorded';
+      document.getElementById('deliveryWait').textContent = data.current_wait || 'Delivery times can vary.';
+      document.getElementById('deliveryUpdated').textContent = 'Last checked: ' + (data.last_checked || 'Unknown');
+    }).catch(function() { document.getElementById('deliveryUpdated').textContent = 'Could not refresh delivery information. Try again later.'; });
+}
+window.setInterval(refreshDelivery, 60000);
+</script>
+{% endif %}

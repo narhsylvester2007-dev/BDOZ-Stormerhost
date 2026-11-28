@@ -1,0 +1,34 @@
+<section class="panel dashboard-tracker" aria-label="Delivery tracker">
+    <div class="dashboard-tracker-heading"><div class="dashboard-tracker-title"><span class="dashboard-tracker-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12v10H3zM15 10h3l3 3v3h-6z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="17.5" cy="17.5" r="1.5"/></svg></span><div><span class="dashboard-tracker-eyebrow">Order updates</span><h2>Delivery Progress</h2></div></div><span class="dashboard-tracker-badge" id="trackerBadge">{{ delivery_summary.label }}</span></div>
+    <p class="dashboard-tracker-message" id="trackerMessage">{{ delivery_summary.message }}</p>
+    <div class="dashboard-tracker-grid">
+        <div class="dashboard-tracker-card"><span class="dashboard-tracker-label">Checking now</span><p class="dashboard-tracker-detail"><span id="trackerChecking">{{ delivery_summary.checking }}</span></p><a id="trackerLink" class="dashboard-tracker-link" href="{% if delivery_summary.checking_reference %}/orders/{{ delivery_summary.checking_reference }}{% endif %}" {% if not delivery_summary.checking_reference %}hidden{% endif %}>View details &rarr;</a></div>
+        <div class="dashboard-tracker-card"><span class="dashboard-tracker-label">Last delivered</span><p class="dashboard-tracker-detail" id="trackerLast">{{ delivery_summary.last_delivered }}</p></div>
+        <div class="dashboard-tracker-card"><span class="dashboard-tracker-label">Last recorded delivery time</span><p class="dashboard-tracker-detail" id="trackerDuration">{{ delivery_summary.last_duration }}</p><span class="dashboard-tracker-caption">Historical time, not an estimate</span></div>
+    </div>
+    <p class="dashboard-tracker-note">Provider or number validation can affect delivery times.</p>
+    <p class="dashboard-tracker-note" id="trackerUpdated" role="status">Last checked: {{ delivery_summary.last_checked }}</p>
+</section>
+<script>
+(function () {
+    async function refreshDashboardTracker() {
+        try {
+            const response = await fetch('/dashboard/delivery-summary', {cache: 'no-store', headers: {'Accept': 'application/json'}});
+            if (!response.ok) throw new Error('Tracker unavailable');
+            const data = await response.json();
+            document.getElementById('trackerBadge').textContent = data.label;
+            document.getElementById('trackerMessage').textContent = data.message;
+            document.getElementById('trackerDuration').textContent = data.last_duration;
+            document.getElementById('trackerLast').textContent = data.last_delivered;
+            document.getElementById('trackerChecking').textContent = data.checking;
+            const link = document.getElementById('trackerLink');
+            link.hidden = !data.checking_reference;
+            if (data.checking_reference) link.href = '/orders/' + encodeURIComponent(data.checking_reference);
+            document.getElementById('trackerUpdated').textContent = 'Last checked: ' + data.last_checked;
+        } catch (error) {
+            document.getElementById('trackerUpdated').textContent = 'Could not refresh delivery information. Please reload or try again later.';
+        }
+    }
+    window.setInterval(refreshDashboardTracker, 60000);
+})();
+</script>

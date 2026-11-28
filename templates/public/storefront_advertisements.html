@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business flyers | {{ storefront.name }}</title>
+<style>
+    :root { --primary: {{ storefront.primary_color or '#2563eb' }}; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#0f172a; color:#f8fafc; font-family:system-ui,sans-serif; }
+    main { width:min(900px,calc(100% - 28px)); margin:auto; padding:24px 0; }
+    a { color:inherit; } .back { display:inline-block; margin-bottom:16px; }
+    .panel, article { background:#1e293b; border:1px solid #334155; border-radius:16px; padding:20px; margin-bottom:18px; }
+    label { display:block; font-weight:700; margin:14px 0; }
+    input, textarea { display:block; width:100%; max-width:100%; margin-top:7px; padding:12px; font:inherit; border:1px solid #64748b; border-radius:10px; }
+    button { min-height:44px; border:0; border-radius:10px; padding:10px 16px; background:var(--primary); color:white; font:inherit; font-weight:700; cursor:pointer; }
+    .flash { padding:12px; background:#334155; border-radius:10px; margin-bottom:14px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:14px; }
+    article { min-width:0; overflow-wrap:anywhere; margin:0; }
+    article img, .upload-preview img { display:block; width:100%; height:auto; background:#0f172a; }
+    article img[hidden], .upload-preview[hidden] { display:none; }
+    .upload-preview { max-width:360px; margin:12px 0; }
+    .image-error { color:#fca5a5; } .image-error[hidden] { display:none; }
+    p { white-space:pre-line; }
+    body[data-shop-style="light"] article { background:#fff; border-color:#e2e8f0; color:#0f172a; }
+    body[data-shop-style="light"] .flash { background:#e2e8f0; color:#0f172a; }
+    body[data-shop-style="light"] article img { background:#f1f5f9; }
+    @media (max-width:480px) { main { padding:16px 0; } .panel, article { padding:16px; } button { width:100%; } }
+    {% include 'public/storefront_theme_overrides.html' %}
+</style>
+</head>
+<body data-shop-style="{{ storefront.theme_style or 'dark' }}"><main>
+<a class="back" href="/dashboard">← Owner dashboard</a>
+<h1>Business flyers</h1><p>Advertise your other businesses on your shop landing page. Add up to 10 flyers.</p>
+{% for category, message in get_flashed_messages(with_categories=true) %}<div class="flash" role="status">{{ message }}</div>{% endfor %}
+<section class="panel">
+    <h2>Publish a flyer</h2>
+    <form method="post" enctype="multipart/form-data">
+        <input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="action" value="create">
+        <label>Flyer image (PNG, JPEG or WebP; up to 2 MB)<input id="flyer-upload" type="file" name="flyer" accept="image/png,image/jpeg,image/webp" required></label>
+        <div id="upload-preview" class="upload-preview" hidden><strong>Image preview</strong><img alt="Selected business flyer preview"></div>
+        <p id="upload-error" class="image-error" role="status" hidden>Unable to preview this image. Choose a valid PNG, JPEG or WebP file.</p>
+        <label>Short note<textarea name="note" maxlength="240" rows="3" required></textarea></label>
+        <label>Social media or business link<input type="url" name="social_url" maxlength="500" placeholder="https://..." required></label>
+        <button type="submit">Publish flyer</button>
+    </form>
+</section>
+<section><h2>Published flyers</h2><div class="grid">
+{% for ad in advertisements %}
+<article><img src="/storefront-assets/flyers/{{ ad.id }}" alt="Business flyer: {{ ad.note }}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><p class="image-error" hidden>Flyer image unavailable. Remove this flyer and upload a valid image again.</p><p>{{ ad.note }}</p><a href="{{ ad.social_url }}" target="_blank" rel="noopener noreferrer">Visit business</a>
+<form method="post" onsubmit="return confirm('Remove this flyer?')"><input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="advertisement_id" value="{{ ad.id }}"><button type="submit">Remove flyer</button></form></article>
+{% else %}<p>No flyers published yet.</p>{% endfor %}
+</div></section>
+</main>
+<script>
+    const flyerInput = document.getElementById('flyer-upload');
+    const preview = document.getElementById('upload-preview');
+    const previewImage = preview.querySelector('img');
+    const previewError = document.getElementById('upload-error');
+    let previewUrl = null;
+    flyerInput.addEventListener('change', () => {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+        preview.hidden = true;
+        previewError.hidden = true;
+        if (flyerInput.files.length) {
+            previewUrl = URL.createObjectURL(flyerInput.files[0]);
+            previewImage.src = previewUrl;
+        }
+    });
+    previewImage.addEventListener('load', () => { preview.hidden = false; previewError.hidden = true; });
+    previewImage.addEventListener('error', () => { preview.hidden = true; previewError.hidden = false; });
+</script>
+</body></html>

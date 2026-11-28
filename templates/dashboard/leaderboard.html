@@ -1,0 +1,118 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Agent Leaderboard{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-6">🏆 Agent Leaderboard</h1>
+
+<!-- Tabs -->
+<div class="flex flex-wrap items-center gap-3 mb-6">
+    <div class="flex space-x-1 bg-slate-100 p-1 rounded-xl">
+        <button onclick="showTab('week')" id="tab-week"
+            class="px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 text-white transition-all">
+            This Week
+        </button>
+        <button onclick="showTab('month')" id="tab-month"
+            class="px-4 py-2 text-sm font-semibold rounded-lg text-slate-600 hover:bg-slate-200 transition-all">
+            This Month
+        </button>
+        <button onclick="showTab('alltime')" id="tab-alltime"
+            class="px-4 py-2 text-sm font-semibold rounded-lg text-slate-600 hover:bg-slate-200 transition-all">
+            All Time
+        </button>
+        {% if board_custom %}
+        <button onclick="showTab('custom')" id="tab-custom"
+            class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white transition-all">
+            {% for m, name in [(1,'Jan'),(2,'Feb'),(3,'Mar'),(4,'Apr'),(5,'May'),(6,'Jun'),(7,'Jul'),(8,'Aug'),(9,'Sep'),(10,'Oct'),(11,'Nov'),(12,'Dec')] %}{% if m == filter_month %}{{ name }}{% endif %}{% endfor %} {{ filter_year }}
+        </button>
+        {% endif %}
+    </div>
+
+    <!-- Month/Year filter -->
+    <form method="GET" action="{{ url_for('notif.leaderboard') }}" class="flex items-center gap-2">
+        <select name="month" class="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+            {% for m, name in [(1,'January'),(2,'February'),(3,'March'),(4,'April'),(5,'May'),(6,'June'),(7,'July'),(8,'August'),(9,'September'),(10,'October'),(11,'November'),(12,'December')] %}
+            <option value="{{ m }}" {% if m == filter_month %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+        <select name="year" class="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+            {% for y in range(now_year, 2024, -1) %}
+            <option value="{{ y }}" {% if y == filter_year %}selected{% endif %}>{{ y }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" onclick="setButtonLoading(this)" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition-all">
+            Filter
+        </button>
+    </form>
+</div>
+
+{% macro board_table(board) %}
+<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden overflow-x-auto">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 border-b border-slate-200">
+            <tr>
+                <th class="text-left px-6 py-3 font-semibold text-slate-600">Rank</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-600">Agent</th>
+                <th class="text-left px-6 py-3 font-semibold text-slate-600">Sales</th>
+                {% if show_earnings %}
+                <th class="text-left px-6 py-3 font-semibold text-slate-600">Earnings</th>
+                {% endif %}
+                <th class="text-left px-6 py-3 font-semibold text-slate-600">Orders</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for agent in board %}
+            <tr class="hover:bg-slate-50 {% if agent.username == current_user.username %}bg-blue-50{% endif %}">
+                <td class="px-6 py-4">
+                    {% if loop.index == 1 %}<span class="text-xl">🥇</span>
+                    {% elif loop.index == 2 %}<span class="text-xl">🥈</span>
+                    {% elif loop.index == 3 %}<span class="text-xl">🥉</span>
+                    {% else %}<span class="text-slate-400 font-bold">{{ loop.index }}</span>
+                    {% endif %}
+                </td>
+                <td class="px-6 py-4 font-semibold text-slate-800">
+                    {{ agent.username }}
+                    {% if agent.username == current_user.username %}
+                    <span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 bg-blue-100 text-blue-600 rounded-full">You</span>
+                    {% endif %}
+                </td>
+                <td class="px-6 py-4 font-bold text-slate-800">GH₵{{ '%.2f'|format(agent.sales|float) }}</td>
+                {% if show_earnings %}
+                <td class="px-6 py-4 font-semibold text-green-600">GH₵{{ '%.2f'|format(agent.earnings|float) }}</td>
+                {% endif %}
+                <td class="px-6 py-4 text-slate-500">{{ agent.orders }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="{{ 4 if show_earnings else 3 }}" class="px-6 py-12 text-center text-slate-400">No data yet</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+<div id="board-week">{{ board_table(board_week) }}</div>
+<div id="board-month" class="hidden">{{ board_table(board_month) }}</div>
+<div id="board-alltime" class="hidden">{{ board_table(board_alltime) }}</div>
+{% if board_custom %}
+<div id="board-custom" class="hidden">{{ board_table(board_custom) }}</div>
+{% endif %}
+
+{% endblock %}
+{% block scripts %}
+<script>
+var tabs = ['week', 'month', 'alltime'{% if board_custom %}, 'custom'{% endif %}];
+function showTab(tab) {
+    tabs.forEach(function(t) {
+        var board = document.getElementById('board-' + t);
+        var btn   = document.getElementById('tab-' + t);
+        if (board) board.classList.toggle('hidden', t !== tab);
+        if (btn) btn.className = 'px-4 py-2 text-sm font-semibold rounded-lg transition-all ' +
+            (t === tab
+                ? (t === 'custom' ? 'bg-indigo-600 text-white' : 'bg-blue-600 text-white')
+                : 'text-slate-600 hover:bg-slate-200');
+    });
+}
+{% if board_custom %}
+// Auto-show custom tab when filter is active
+window.addEventListener('DOMContentLoaded', function() { showTab('custom'); });
+{% endif %}
+</script>
+{% endblock %}

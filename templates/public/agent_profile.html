@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}{{ agent.username }} — Best Data Offer Zone{% endblock %}
+{% block content %}
+<div class="min-h-screen flex items-center justify-center px-4 py-12">
+<div class="w-full max-w-sm">
+    <!-- Profile Card -->
+    <div class="glass-card rounded-3xl p-8 text-center mb-4">
+        <div class="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-3xl font-bold mx-auto mb-4">
+            {{ agent.username[0].upper() }}
+        </div>
+        <h1 class="text-2xl font-bold text-slate-900 mb-1">{{ agent.username }}</h1>
+        <p class="text-sm text-slate-500 mb-1 capitalize">{{ agent.role }}</p>
+        {% if agent.phone %}
+        <a href="tel:{{ agent.phone }}" class="text-sm text-blue-600 hover:underline">📞 {{ agent.phone }}</a>
+        {% endif %}
+
+        <div class="mt-6 space-y-3">
+            <a href="{{ url_for('dashboard.public_buy', username=agent.username) }}"
+                class="block w-full glass-btn text-white font-bold py-3 rounded-xl text-center">
+                🛒 Buy Data Bundle
+            </a>
+            {% if agent.phone %}
+            <a href="https://wa.me/233{{ agent.phone[1:] }}"
+                target="_blank"
+                class="block w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-xl text-center transition-all">
+                📲 WhatsApp
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Available Bundles Preview -->
+    {% if bundles %}
+    <div class="glass-card rounded-2xl p-5">
+        <h2 class="font-bold text-sm mb-3 text-slate-700">Available Bundles</h2>
+        <div class="space-y-2">
+            {% for network, plans in bundles.items() %}
+            <div>
+                <p class="text-xs font-bold text-slate-500 uppercase mb-1">{{ network }}</p>
+                <div class="flex flex-wrap gap-2">
+                    {% for p in plans[:4] %}
+                    <span class="text-xs bg-slate-50 border border-slate-200 px-2 py-1 rounded-lg font-semibold text-slate-700">
+                        {{ p.volume }} — GH₵{{ '%.2f'|format(p.price) }}
+                    </span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <p class="text-center text-xs text-slate-400 mt-6">
+        Powered by <a href="{{ request.host_url }}" class="text-blue-500 hover:underline">Best Data Offer Zone</a>
+    </p>
+</div>
+</div>
+{% endblock %}

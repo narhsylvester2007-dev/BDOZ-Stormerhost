@@ -1,0 +1,172 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Bulk Order{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-2">Bulk Order</h1>
+<p class="text-slate-500 text-sm mb-6">Buy multiple bundles at once. Enter one phone number per line or separate with commas.</p>
+
+{% if not done %}
+<div class="max-w-2xl bg-white rounded-2xl border border-slate-200 p-6">
+    <form method="POST" class="space-y-5">
+        <!-- Network -->
+        <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-2">Network</label>
+            <div class="grid grid-cols-4 gap-2" id="networkGrid">
+                {% for net in ['MTN','AT','TEL'] %}
+                {% if disabled_networks and disabled_networks.get(net) %}
+                <div id="net_{{ net }}"
+                    class="relative py-3 border-2 border-slate-100 rounded-xl text-sm font-bold text-slate-300 bg-slate-50 text-center cursor-not-allowed select-none">
+                    {{ net }}
+                    <span class="absolute -top-2 left-1/2 -translate-x-1/2 text-[9px] font-bold bg-red-500 text-white px-1.5 py-0.5 rounded-full whitespace-nowrap">Out of Stock</span>
+                </div>
+                {% else %}
+                <button type="button" onclick="selectNetwork('{{ net }}')"
+                    id="net_{{ net }}"
+                    class="network-btn py-3 border-2 border-slate-100 rounded-xl text-sm font-bold text-slate-600 hover:border-blue-300 transition-all">
+                    {{ net }}
+                </button>
+                {% endif %}
+                {% endfor %}
+            </div>
+            <input type="hidden" name="network" id="selectedNetwork">
+        </div>
+
+        <!-- Bundles -->
+        <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-2">Select Bundle</label>
+            <div id="bundleGrid" class="grid grid-cols-3 gap-2">
+                <p class="col-span-3 text-sm text-slate-400 text-center py-4">Select a network first</p>
+            </div>
+            <input type="hidden" name="volume" id="selectedVolume">
+        </div>
+
+        <!-- Numbers -->
+        <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-2">Phone Numbers</label>
+            <textarea name="numbers" rows="6" required placeholder="One number per line, or separate with commas&#10;0241899321&#10;0273533461&#10;0203895146"
+                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"></textarea>
+            <p class="text-xs text-slate-400 mt-1">MTN: 024/055/059 | AT: 027/057/026/056 | TEL: 020</p>
+        </div>
+
+        <div class="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-700">
+            Available balance: <strong>GH₵{{ '%.2f'|format(wallet_balance|float if wallet_balance is defined else 0) }}</strong>
+        </div>
+
+        <button type="submit" id="bulkBuyBtn" onclick="setButtonLoading(this)"
+            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all disabled:opacity-50 flex items-center justify-center">
+            Place Bulk Order
+        </button>
+    </form>
+</div>
+{% else %}
+<div class="max-w-3xl bg-white rounded-2xl border border-slate-200 p-6">
+    <h2 class="text-lg font-bold mb-4">Bulk Order Results</h2>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 border-b border-slate-200">
+                <tr>
+                    <th class="text-left px-4 py-3 font-semibold text-slate-600">Recipient</th>
+                    <th class="text-left px-4 py-3 font-semibold text-slate-600">Status</th>
+                    <th class="text-left px-4 py-3 font-semibold text-slate-600">Reference / Message</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for r in results %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono text-xs">{{ r.recipient }}</td>
+                    <td class="px-4 py-3">
+                        <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                            {% if r.status == 'pending' %}bg-blue-100 text-blue-600
+                            {% elif r.status == 'failed' %}bg-red-100 text-red-600
+                            {% else %}bg-slate-100 text-slate-500{% endif %}">
+                            {{ r.status }}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 text-xs">
+                        {% if r.ref %}<span class="font-mono font-bold text-slate-700">{{ r.ref }}</span>{% endif %}
+                        {% if r.msg %}<span class="text-red-600">{{ r.msg }}</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="mt-4">
+        <a href="{{ url_for('dashboard.bulk_order') }}"
+            class="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-all">
+            Place Another Bulk Order
+        </a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+let BUNDLES = {{ bundles | tojson }};
+
+function selectNetwork(net) {
+    document.getElementById('selectedNetwork').value = net;
+    document.querySelectorAll('.network-btn').forEach(b => {
+        b.classList.remove('border-blue-500', 'bg-blue-50', 'text-blue-600');
+        b.classList.add('border-slate-100', 'text-slate-600');
+    });
+    const btn = document.getElementById('net_' + net);
+    btn.classList.add('border-blue-500', 'bg-blue-50', 'text-blue-600');
+    btn.classList.remove('border-slate-100', 'text-slate-600');
+    renderBundles(net);
+}
+
+function renderBundles(net) {
+    const grid = document.getElementById('bundleGrid');
+    const bundles = BUNDLES[net] || [];
+    document.getElementById('selectedVolume').value = '';
+
+    if (!bundles.length) {
+        grid.innerHTML = '<p class="col-span-3 text-sm text-slate-400 text-center py-4">No bundles available</p>';
+        return;
+    }
+    grid.innerHTML = bundles.map(b => `
+        <button type="button" onclick="selectBundle('${b.volume}', this)"
+            class="bundle-btn flex flex-col items-center py-3 border-2 border-slate-100 rounded-xl hover:border-blue-300 transition-all">
+            <span class="font-bold text-sm text-slate-800">${b.volume}</span>
+            <span class="text-xs text-blue-600 font-semibold">GH₵${b.price.toFixed(2)}</span>
+        </button>`).join('');
+}
+
+function selectBundle(volume, el) {
+    document.getElementById('selectedVolume').value = volume;
+    document.querySelectorAll('.bundle-btn').forEach(b => {
+        b.classList.remove('border-blue-500', 'bg-blue-50');
+        b.classList.add('border-slate-100');
+    });
+    el.classList.add('border-blue-500', 'bg-blue-50');
+    el.classList.remove('border-slate-100');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    var form = document.querySelector('form[action*="/bulk-order"]');
+    if (!form) return;
+    form.addEventListener('submit', function(e) {
+        var network = document.getElementById('selectedNetwork').value;
+        var volume  = document.getElementById('selectedVolume').value;
+        var numbers = form.querySelector('[name="numbers"]').value.trim();
+
+        if (!network) {
+            e.preventDefault();
+            alert('Please select a network.');
+            return;
+        }
+        if (!volume) {
+            e.preventDefault();
+            alert('Please select a bundle.');
+            return;
+        }
+        if (!numbers) {
+            e.preventDefault();
+            alert('Please enter at least one phone number.');
+            return;
+        }
+    });
+});
+</script>
+{% endblock %}

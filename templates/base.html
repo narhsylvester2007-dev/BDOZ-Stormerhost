@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Best Data Offer Zone{% endblock %}</title>
+    <!-- Apply dark mode before paint to avoid flash -->
+    <script>
+        (function() {
+            if (localStorage.getItem('theme') === 'dark') {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+    <!-- Tailwind via CDN (dev) — swap for compiled CSS in production -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide icons — pinned version for reliability -->
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.1/dist/umd/lucide.min.js" defer></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="/static/logo.png">
+    <link rel="shortcut icon" type="image/png" href="/static/logo.png">
+    <!-- iOS home screen icon -->
+    <link rel="apple-touch-icon" href="/static/logo.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/static/logo.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/logo.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/static/logo.png">
+    <!-- iOS PWA settings -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="BDOZ">
+    <!-- Android / Chrome -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="BDOZ">
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        :focus-visible {
+            outline: 3px solid rgba(59,130,246,0.65);
+            outline-offset: 3px;
+        }
+        body { font-family: 'Inter', sans-serif; }
+
+        /* ── Glass styles (no backdrop-filter on mobile — too slow) ── */
+        .glass {
+            background: rgba(255,255,255,0.75);
+            border: 1px solid rgba(255,255,255,0.6);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+        }
+        @media (min-width: 1024px) {
+            .glass {
+                backdrop-filter: blur(8px) saturate(150%);
+                -webkit-backdrop-filter: blur(8px) saturate(150%);
+            }
+        }
+        .glass-card {
+            background: rgba(255,255,255,0.92);
+            border: 1px solid rgba(255,255,255,0.7);
+            box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+        .glass-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(99,102,241,0.22);
+            box-shadow: 0 10px 24px rgba(15,23,42,0.08);
+        }
+
+        /* ── Inputs ── */
+        .glass-input {
+            background: rgba(255,255,255,0.9);
+            border: 1px solid rgba(200,200,220,0.6);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .glass-input:focus {
+            border-color: rgba(99,102,241,0.6);
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+            outline: none;
+        }
+
+        /* ── Buttons ── */
+        .glass-btn {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            border: 1px solid rgba(255,255,255,0.2);
+            box-shadow: 0 4px 14px rgba(99,102,241,0.3);
+            transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+        .glass-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+        .glass-btn:active { transform: translateY(0); opacity: 1; }
+
+        /* ── Lightweight ambient background ── */
+        body {
+            background: linear-gradient(135deg, #e0e7ff 0%, #f0fdf4 50%, #fdf4ff 100%);
+        }
+
+        /* ── Mobile Bottom Navigation ── */
+        .mobile-bottom-nav {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 64px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid rgba(226, 232, 240, 0.8);
+            z-index: 50;
+            justify-content: space-around;
+            align-items: center;
+            padding: 0 8px;
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.06);
+        }
+        @media (max-width: 1023px) {
+            .mobile-bottom-nav {
+                display: flex;
+            }
+            body {
+                padding-bottom: 80px;
+            }
+        }
+        .mobile-nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            flex: 1;
+            height: 100%;
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 11px;
+            font-weight: 500;
+            transition: color 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mobile-nav-item.active {
+            color: #2563eb;
+        }
+        .mobile-nav-item:active {
+            opacity: 0.7;
+        }
+
+        /* ── Orbs — desktop only ── */
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(90px);
+            opacity: 0.12;
+            pointer-events: none;
+            z-index: 0;
+            display: none;
+        }
+        @media (min-width: 1024px) {
+            .orb { display: block; filter: blur(72px); opacity: 0.08; }
+            .orb-1 { width: 420px; height: 420px; background: radial-gradient(circle, #818cf8, #6366f1); top: -150px; left: -150px; }
+            .orb-2 { width: 320px; height: 320px; background: radial-gradient(circle, #34d399, #10b981); top: 35%; right: -100px; }
+            .orb-3 { width: 340px; height: 340px; background: radial-gradient(circle, #f472b6, #ec4899); bottom: -120px; left: 25%; }
+            .orb-4 { width: 240px; height: 240px; background: radial-gradient(circle, #fbbf24, #f59e0b); top: 60%; left: 10%; }
+        }
+
+        /* ── Skeleton loading ── */
+        @keyframes shimmer {
+            0%   { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .skeleton {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e8e8e8 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 4px;
+        }
+        #pageLoading {
+            position: fixed;
+            inset: 0;
+            z-index: 11000;
+            display: none;
+            place-items: center;
+            pointer-events: none;
+            background: rgba(15, 23, 42, 0.42);
+        }
+        #pageLoading.visible { display: grid; }
+        #pageLoading .loading-logo {
+            width: 130px;
+            height: auto;
+            border-radius: 12px;
+            animation: loading-logo-pulse 1.2s ease-in-out infinite;
+        }
+        #pageLoading .loading-fallback {
+            padding: 18px 24px;
+            border-radius: 12px;
+            background: #fff;
+            color: #0f172a;
+            font-weight: 800;
+            animation: loading-logo-pulse 1.2s ease-in-out infinite;
+        }
+        @keyframes loading-logo-pulse {
+            50% { transform: scale(0.94); opacity: 0.75; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #pageLoading .loading-logo, #pageLoading .loading-fallback { animation: none; }
+        }
+        html.dark .skeleton {
+            background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+            background-size: 200% 100%;
+        }
+
+        /* ── Flash messages ── */
+        .flash-success {
+            background: rgba(16,185,129,0.15);
+            border: 1px solid rgba(16,185,129,0.3);
+            color: #065f46;
+        }
+        .flash-error {
+            background: rgba(239,68,68,0.15);
+            border: 1px solid rgba(239,68,68,0.3);
+            color: #7f1d1d;
+        }
+
+        /* ── Scrollbar ── */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.3); border-radius: 99px; }
+
+        /* ── Mobile table scroll ── */
+        .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .table-scroll table { min-width: 600px; }
+        table { min-width: 600px; }
+
+        /* ── Mobile card grid ── */
+        @media (max-width: 640px) {
+            .glass-card { border-radius: 1rem; }
+            h1 { font-size: 1.5rem !important; }
+            .p-8 { padding: 1.25rem !important; }
+            .p-6 { padding: 1rem !important; }
+            .grid-cols-3 { grid-template-columns: repeat(2, 1fr) !important; }
+            .grid-cols-4 { grid-template-columns: repeat(2, 1fr) !important; }
+        }
+
+        /* ── Dark mode ── */
+        html.dark body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 40%, #0f172a 100%) !important;
+            animation: none !important;
+            color: #e2e8f0;
+        }
+        html.dark .orb { opacity: 0.06; }
+        html.dark .glass-card {
+            background: rgba(30,41,59,0.9) !important;
+            border-color: rgba(255,255,255,0.08) !important;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.3) !important;
+        }
+        html.dark .glass-input {
+            background: rgba(15,23,42,0.8) !important;
+            border-color: rgba(255,255,255,0.12) !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark .glass-input::placeholder { color: #64748b !important; }
+        html.dark .glass-input:focus { border-color: rgba(99,102,241,0.6) !important; }
+        html.dark .bg-white { background-color: #1e293b !important; }
+        html.dark .bg-slate-50 { background-color: #0f172a !important; }
+        html.dark .bg-slate-100 { background-color: #1e293b !important; }
+        html.dark .bg-blue-50 { background-color: rgba(37,99,235,0.15) !important; }
+        html.dark .bg-green-50 { background-color: rgba(22,163,74,0.15) !important; }
+        html.dark .bg-red-50 { background-color: rgba(220,38,38,0.15) !important; }
+        html.dark .bg-amber-50 { background-color: rgba(217,119,6,0.15) !important; }
+        html.dark .bg-purple-50 { background-color: rgba(124,58,237,0.15) !important; }
+        html.dark .border-slate-200 { border-color: rgba(255,255,255,0.08) !important; }
+        html.dark .border-slate-100 { border-color: rgba(255,255,255,0.05) !important; }
+        html.dark .divide-slate-100 > * + * { border-color: rgba(255,255,255,0.05) !important; }
+        html.dark .text-slate-900 { color: #f1f5f9 !important; }
+        html.dark .text-slate-800 { color: #e2e8f0 !important; }
+        html.dark .text-slate-700 { color: #cbd5e1 !important; }
+        html.dark .text-slate-600 { color: #94a3b8 !important; }
+        html.dark .text-slate-500 { color: #64748b !important; }
+        html.dark .text-slate-400 { color: #475569 !important; }
+        html.dark input:not([type=submit]):not([type=button]):not([type=checkbox]),
+        html.dark select, html.dark textarea {
+            background-color: #0f172a !important;
+            border-color: rgba(255,255,255,0.12) !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark input:disabled, html.dark select:disabled {
+            background-color: #1e293b !important;
+            color: #475569 !important;
+        }
+        html.dark table thead { background-color: #0f172a !important; }
+        html.dark table tbody tr:hover { background-color: rgba(255,255,255,0.03) !important; }
+        html.dark .bg-white\/60 { background: rgba(15,23,42,0.8) !important; }
+        html.dark .border-white\/10 { border-color: rgba(255,255,255,0.06) !important; }
+        html.dark .flash-success { background: rgba(16,185,129,0.2) !important; color: #6ee7b7 !important; }
+        html.dark .flash-error   { background: rgba(239,68,68,0.2) !important;  color: #fca5a5 !important; }
+        html.dark footer { border-color: rgba(255,255,255,0.06) !important; }
+        html.dark ::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.4); }
+        html.dark #sidebar { background-color: #0f172a !important; border-color: rgba(255,255,255,0.06) !important; }
+        html.dark header.h-14 { background: rgba(15,23,42,0.9) !important; border-color: rgba(255,255,255,0.06) !important; }
+        html.dark #themeToggle { color: #fbbf24 !important; }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+    {% include 'public/rounded_rectangles.html' %}
+</head>
+<body class="min-h-screen">
+    <!-- Orbs (desktop only via CSS) -->
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="orb orb-4"></div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="fixed top-4 right-4 z-50 space-y-2 max-w-sm" id="flashContainer">
+        {% for category, message in messages %}
+        <div class="flash-msg px-5 py-3 rounded-2xl shadow-lg text-sm font-medium
+            {% if category == 'error' %}flash-error{% else %}flash-success{% endif %}">
+            {{ message }}
+        </div>
+        {% endfor %}
+    </div>
+    <script>
+    setTimeout(function() {
+        document.querySelectorAll('.flash-msg').forEach(function(el) {
+            el.style.transition = 'opacity 0.4s ease';
+            el.style.opacity = '0';
+            setTimeout(function() { el.remove(); }, 400);
+        });
+    }, 4000);
+    </script>
+    {% endif %}
+    {% endwith %}
+
+    <div id="pageLoading" aria-label="Loading" role="status" aria-live="polite">
+        <img class="loading-logo" src="{{ url_for('static', filename='logo.png') }}" width="260" height="203" alt="" aria-hidden="true" onerror="this.hidden=true; document.getElementById('loadingFallback').hidden=false">
+        <span id="loadingFallback" class="loading-fallback" hidden>BDOZ</span>
+    </div>
+    <script>
+    (function() {
+        var indicator = document.getElementById('pageLoading');
+        var timeout;
+
+        function finish() {
+            clearTimeout(timeout);
+            indicator.classList.remove('visible');
+        }
+
+        function start() {
+            indicator.classList.add('visible');
+            clearTimeout(timeout);
+            timeout = setTimeout(finish, 10000);
+        }
+
+        function startUnlessCanceled(event) {
+            start();
+            setTimeout(function() {
+                if (event.defaultPrevented) finish();
+            }, 0);
+        }
+
+        window.showLoading = start;
+        start();
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', finish, { once: true });
+        } else {
+            finish();
+        }
+        window.addEventListener('load', finish);
+        window.addEventListener('pageshow', finish);
+        window.addEventListener('popstate', finish);
+
+        document.addEventListener('click', function(event) {
+            var link = event.target.closest('a[href]');
+            if (!link || event.defaultPrevented || event.button !== 0 ||
+                event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+                link.hasAttribute('download') ||
+                (link.target && link.target.toLowerCase() !== '_self')) return;
+            var url = new URL(link.href, window.location.href);
+            if (!/^https?:$/.test(url.protocol)) return;
+            if (url.origin === window.location.origin &&
+                url.pathname === window.location.pathname &&
+                url.search === window.location.search) return;
+            startUnlessCanceled(event);
+        });
+
+        document.addEventListener('submit', function(event) {
+            var form = event.target;
+            var submitter = event.submitter;
+            var target = (submitter && submitter.getAttribute('formtarget')) || form.target;
+            var method = (submitter && submitter.getAttribute('formmethod')) || form.method;
+            if (event.defaultPrevented || form.classList.contains('no-loader') ||
+                (target && target.toLowerCase() !== '_self') ||
+                (method && method.toLowerCase() === 'dialog')) return;
+            startUnlessCanceled(event);
+        });
+    })();
+    </script>
+
+    <div class="relative z-10">
+        {% block content %}{% endblock %}
+    </div>
+
+    {% block footer %}
+    <footer class="text-center text-xs text-slate-400 py-4">
+        &copy; 2026 Best Data Offer Zone. All rights reserved.
+    </footer>
+    {% endblock %}
+
+    <script>
+        // Init lucide after defer load
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        });
+        // Also try immediately in case already loaded
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    </script>
+
+    {% block scripts %}{% endblock %}
+
+    <!-- Dark mode toggle (floating, for non-dashboard pages) -->
+    <button id="themeToggle" data-floating="true" onclick="toggleTheme()"
+        class="fixed bottom-5 left-5 z-50 w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-all
+               bg-white/70 hover:bg-white border border-amber-200 text-amber-600"
+        title="Toggle dark mode">
+        <i data-lucide="moon" id="themeIcon" class="w-4 h-4"></i>
+    </button>
+
+    <script>
+    function toggleTheme() {
+        var isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        updateThemeIcon(isDark);
+        // Also update inline SVG icons used in dashboard topbar
+        var sun  = document.getElementById('iconSun');
+        var moon = document.getElementById('iconMoon');
+        if (sun && moon) {
+            sun.classList.toggle('hidden', !isDark);
+            moon.classList.toggle('hidden', isDark);
+        }
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+    function updateThemeIcon(isDark) {
+        var icon = document.getElementById('themeIcon');
+        if (icon) icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+        var btn = document.querySelector('button[data-floating="true"]');
+        if (btn) {
+            btn.style.background = isDark ? 'rgba(28,25,23,0.92)' : '';
+            btn.style.borderColor = isDark ? 'rgba(245,158,11,.30)' : '';
+            btn.style.color = isDark ? '#f59e0b' : '';
+        }
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+    (function() {
+        var isDark = document.documentElement.classList.contains('dark');
+        updateThemeIcon(isDark);
+        // Init inline SVG icons on dashboard
+        var sun  = document.getElementById('iconSun');
+        var moon = document.getElementById('iconMoon');
+        if (sun && moon) {
+            sun.classList.toggle('hidden', !isDark);
+            moon.classList.toggle('hidden', isDark);
+        }
+    })();
+    </script>
+
+    <!-- Announcement banner -->
+    <div id="announcementBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9998;"></div>
+
+    {% if current_user and current_user.is_authenticated and ai_widget_enabled %}
+    <!-- ── AI Chat Widget ─────────────────────────────────────────────── -->
+    <div id="aiWidget" style="display:none;position:fixed;z-index:9999;width:360px;max-width:calc(100vw - 32px);font-family:inherit;">
+        <div style="background:#fff;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,0.18);border:1px solid #e2e8f0;overflow:hidden;display:flex;flex-direction:column;height:460px;max-height:calc(100vh - 80px);">
+            <div id="aiWidgetHeader" style="padding:14px 16px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;background:#f8fafc;user-select:none;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <img id="aiHeaderIcon" src="{{ url_for('static', filename='images/ai-widget-icon.png') }}" style="width:32px;height:32px;border-radius:8px;object-fit:cover;" onerror="document.getElementById('aiHeaderIconFallback').style.display='flex';this.style.display='none';">
+                    <div id="aiHeaderIconFallback" style="width:32px;height:32px;background:#2563eb;border-radius:8px;display:none;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:bold;">AI</div>
+                    <div>
+                        <p style="margin:0;font-size:13px;font-weight:700;color:#1e293b;">AI Assistant</p>
+                        <p style="margin:0;font-size:11px;color:#64748b;">Your wallet, orders and BDOZ guides</p>
+                    </div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                    <button onclick="clearAIChat()" style="background:none;border:none;cursor:pointer;color:#64748b;font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;">Clear</button>
+                    <button onclick="toggleAIWidget()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:18px;line-height:1;padding:2px 6px;">✕</button>
+                </div>
+            </div>
+            <div id="aiChatMessages" style="flex:1;overflow-y:auto;padding:12px;background:#f8fafc;display:flex;flex-direction:column;gap:10px;">
+                <div style="display:flex;align-items:flex-start;gap:8px;">
+                    <img src="{{ url_for('static', filename='images/ai-widget-icon.png') }}" style="width:28px;height:28px;border-radius:8px;object-fit:cover;flex-shrink:0;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                    <div style="width:28px;height:28px;background:#2563eb;border-radius:8px;display:none;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:bold;flex-shrink:0;">AI</div>
+                    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;border-top-left-radius:4px;padding:10px 12px;font-size:12px;color:#334155;line-height:1.4;max-width:85%;">Hello! I am your BDOZ assistant. How can I help you today?</div>
+                </div>
+            </div>
+            <div style="padding:10px;border-top:1px solid #e2e8f0;background:#fff;">
+                <form id="aiChatForm" style="display:flex;gap:8px;">
+                    <input type="text" id="aiChatInput" placeholder="Type your question..." autocomplete="off" style="flex:1;padding:8px 12px;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;outline:none;background:#f8fafc;">
+                    <button type="submit" style="padding:8px 14px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;">Send</button>
+                </form>
+                <p id="aiChatError" style="font-size:11px;color:#ef4444;margin:6px 0 0;display:none;"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Chat Toggle Button -->
+    <img id="aiWidgetToggle" title="AI Assistant" src="{{ url_for('static', filename='images/ai-widget-icon.png') }}" style="position:fixed;bottom:24px;right:90px;z-index:10000;width:56px;height:56px;border-radius:50%;object-fit:cover;box-shadow:0 4px 14px rgba(37,99,235,0.35);cursor:pointer;touch-action:none;user-select:none;" onerror="this.parentNode.innerHTML='<div id=\\'aiWidgetToggleFallback\\' title=\\'AI Assistant\\' style=\\'position:fixed;bottom:24px;right:90px;z-index:10000;width:56px;height:56px;border-radius:50%;background:#2563eb;color:#fff;border:none;box-shadow:0 4px 14px rgba(37,99,235,0.35);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold;touch-action:none;user-select:none;\\'>AI</div>';">
+
+    <div id="aiWidgetToggleFallback" title="AI Assistant" style="position:fixed;bottom:24px;right:90px;z-index:10000;width:56px;height:56px;border-radius:50%;background:#2563eb;color:#fff;border:none;box-shadow:0 4px 14px rgba(37,99,235,0.35);cursor:pointer;display:none;align-items:center;justify-content:center;font-size:22px;font-weight:bold;touch-action:none;user-select:none;">AI</div>
+
+    <script>
+    (function() {
+        var widgetOpen = false;
+        var widget = document.getElementById('aiWidget');
+        var toggle = document.getElementById('aiWidgetToggle');
+        var header = document.getElementById('aiWidgetHeader');
+        var form = document.getElementById('aiChatForm');
+        var input = document.getElementById('aiChatInput');
+        var box = document.getElementById('aiChatMessages');
+        var err = document.getElementById('aiChatError');
+
+        function addMsg(text, who) {
+            var wrap = document.createElement('div');
+            wrap.style.display = 'flex';
+            wrap.style.alignItems = 'flex-start';
+            wrap.style.gap = '8px';
+            if (who === 'me') wrap.style.flexDirection = 'row-reverse';
+            var avatar = document.createElement('div');
+            avatar.style.width = '28px';
+            avatar.style.height = '28px';
+            avatar.style.borderRadius = '8px';
+            avatar.style.display = 'flex';
+            avatar.style.alignItems = 'center';
+            avatar.style.justifyContent = 'center';
+            avatar.style.color = '#fff';
+            avatar.style.fontSize = '11px';
+            avatar.style.fontWeight = 'bold';
+            avatar.style.flexShrink = '0';
+            avatar.style.background = who === 'me' ? '#1e293b' : '#2563eb';
+            if (who === 'me') {
+                avatar.textContent = 'ME';
+            } else {
+                var img = document.createElement('img');
+                img.src = "{{ url_for('static', filename='images/ai-widget-icon.png') }}";
+                img.style.width = '28px';
+                img.style.height = '28px';
+                img.style.borderRadius = '8px';
+                img.style.objectFit = 'cover';
+                img.style.flexShrink = '0';
+                img.onerror = function() {
+                    avatar.removeChild(img);
+                    avatar.textContent = 'AI';
+                };
+                avatar.appendChild(img);
+            }
+            var bubble = document.createElement('div');
+            var isError = who === 'ai' && /something went wrong|not configured|Network error/i.test(text);
+            var isTicket = who === 'ai' && /ticket #\d+/i.test(text);
+            bubble.style.background = who === 'me' ? '#2563eb' : (isError ? '#fef2f2' : (isTicket ? '#f0fdf4' : '#fff'));
+            bubble.style.border = isError ? '1px solid #fecaca' : (isTicket ? '1px solid #bbf7d0' : (who === 'me' ? 'none' : '1px solid #e2e8f0'));
+            bubble.style.color = who === 'me' ? '#fff' : (isError ? '#b91c1c' : (isTicket ? '#166534' : '#334155'));
+            bubble.style.borderRadius = who === 'me' ? '12px' : '12px';
+            bubble.style.borderTopLeftRadius = who === 'me' ? '12px' : '4px';
+            bubble.style.borderTopRightRadius = who === 'me' ? '4px' : '12px';
+            bubble.style.padding = '10px 12px';
+            bubble.style.fontSize = '12px';
+            bubble.style.lineHeight = '1.4';
+            bubble.style.maxWidth = '85%';
+            bubble.style.wordBreak = 'break-word';
+            bubble.style.whiteSpace = 'pre-wrap';
+            bubble.textContent = text;
+            wrap.appendChild(avatar);
+            wrap.appendChild(bubble);
+            box.appendChild(wrap);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        window.clearAIChat = function() {
+            fetch('/ai-chat/reset', {method: 'POST'})
+            box.innerHTML = '';
+            addMsg('Chat cleared. How can I help you?', 'ai');
+        };
+
+        window.toggleAIWidget = function() {
+            widgetOpen = !widgetOpen;
+            if (widgetOpen) {
+                widget.style.display = 'flex';
+                toggle.style.display = 'none';
+                widget.style.right = '90px';
+                widget.style.left = 'auto';
+                widget.style.top = 'auto';
+                widget.style.bottom = (window.innerHeight - 460 - 24) + 'px';
+                if (input) input.focus();
+            } else {
+                widget.style.display = 'none';
+                toggle.style.display = 'flex';
+            }
+        };
+
+        toggle.addEventListener('click', function(e) {
+            window.toggleAIWidget();
+        });
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+            err.style.display = 'none';
+            addMsg(text, 'me');
+            fetch('/ai-chat/api', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({message: text})
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.error) {
+                    err.textContent = data.error;
+                    err.style.display = 'block';
+                    return;
+                }
+                addMsg(data.reply || 'No reply.', 'ai');
+            })
+            .catch(function() {
+                err.textContent = 'Network error. Please try again.';
+                err.style.display = 'block';
+                addMsg('Sorry, I could not reach the AI right now.', 'ai');
+            });
+        });
+    })();
+    </script>
+    {% endif %}
+
+    {% if support_widget_enabled %}
+    <!-- ── Built-in Support Widget ─────────────────────────────────────── -->
+    <style>
+        /* Bubble */
+        #sw-bubble {
+            position: fixed; bottom: 24px; right: 24px; z-index: 9990;
+            width: 52px; height: 52px; border-radius: 50%;
+            background: linear-gradient(135deg,#6366f1,#8b5cf6);
+            box-shadow: 0 4px 18px rgba(99,102,241,0.45);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; border: none; outline: none;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        #sw-bubble:hover { transform: scale(1.08); box-shadow: 0 6px 24px rgba(99,102,241,0.55); }
+        #sw-bubble svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        #sw-badge {
+            position: absolute; top: -3px; right: -3px;
+            background: #ef4444; color: #fff; font-size: 10px; font-weight: 700;
+            min-width: 18px; height: 18px; border-radius: 99px; padding: 0 4px;
+            display: none; align-items: center; justify-content: center;
+            border: 2px solid #fff;
+        }
+
+        /* Panel */
+        #sw-panel {
+            position: fixed; bottom: 88px; right: 24px; z-index: 9989;
+            width: 360px; max-width: calc(100vw - 32px);
+            background: #fff; border-radius: 20px;
+            box-shadow: 0 12px 48px rgba(0,0,0,0.18);
+            display: flex; flex-direction: column; overflow: hidden;
+            transform: scale(0.92) translateY(16px); opacity: 0;
+            pointer-events: none;
+            transition: transform 0.22s cubic-bezier(.34,1.56,.64,1), opacity 0.18s ease;
+            max-height: 520px;
+        }
+        #sw-panel.sw-open {
+            transform: scale(1) translateY(0); opacity: 1; pointer-events: auto;
+        }
+        html.dark #sw-panel {
+            background: #1e293b;
+            box-shadow: 0 12px 48px rgba(0,0,0,0.5);
+        }
+
+        /* Header */
+        .sw-header {
+            background: linear-gradient(135deg,#6366f1,#8b5cf6);
+            padding: 16px 18px; color: #fff; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .sw-header-title { font-weight: 700; font-size: 15px; }
+        .sw-header-sub   { font-size: 11px; opacity: 0.8; margin-top: 1px; }
+        .sw-header-close {
+            background: rgba(255,255,255,0.2); border: none; border-radius: 50%;
+            width: 28px; height: 28px; cursor: pointer; color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px; line-height: 1; flex-shrink: 0;
+            transition: background 0.15s;
+        }
+        .sw-header-close:hover { background: rgba(255,255,255,0.35); }
+
+        /* Views */
+        .sw-view { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+        .sw-view.sw-active { display: flex; }
+
+        /* Home view */
+        #sw-home { padding: 14px; gap: 8px; overflow-y: auto; }
+        .sw-new-btn {
+            width: 100%; padding: 11px; border-radius: 12px;
+            background: linear-gradient(135deg,#6366f1,#8b5cf6);
+            color: #fff; font-weight: 600; font-size: 13px;
+            border: none; cursor: pointer; text-align: center;
+            transition: opacity 0.15s;
+        }
+        .sw-new-btn:hover { opacity: 0.88; }
+        .sw-tickets-label {
+            font-size: 11px; font-weight: 600; color: #94a3b8;
+            text-transform: uppercase; letter-spacing: 0.05em;
+            padding: 4px 2px 2px;
+        }
+        .sw-ticket-item {
+            padding: 10px 12px; border-radius: 12px;
+            background: #f8fafc; border: 1px solid #e2e8f0;
+            cursor: pointer; transition: border-color 0.15s, background 0.15s;
+        }
+        .sw-ticket-item:hover { border-color: #a5b4fc; background: #f5f3ff; }
+        html.dark .sw-ticket-item { background: #0f172a; border-color: rgba(255,255,255,0.08); }
+        html.dark .sw-ticket-item:hover { border-color: #6366f1; background: rgba(99,102,241,0.1); }
+        .sw-ticket-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .sw-ticket-subject { font-size: 13px; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        html.dark .sw-ticket-subject { color: #e2e8f0; }
+        .sw-ticket-meta { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+        .sw-status-pill {
+            font-size: 10px; font-weight: 700; text-transform: uppercase;
+            padding: 2px 7px; border-radius: 99px; flex-shrink: 0;
+        }
+        .sw-status-open     { background: #fef3c7; color: #92400e; }
+        .sw-status-in_progress { background: #dbeafe; color: #1e40af; }
+        .sw-status-resolved { background: #dcfce7; color: #166534; }
+        .sw-empty { text-align: center; color: #94a3b8; font-size: 13px; padding: 28px 0; }
+
+        /* New ticket form */
+        #sw-new { padding: 14px; gap: 10px; overflow-y: auto; }
+        .sw-back-btn {
+            background: none; border: none; cursor: pointer;
+            color: #6366f1; font-size: 13px; font-weight: 600;
+            padding: 0; display: flex; align-items: center; gap: 4px;
+        }
+        .sw-back-btn:hover { opacity: 0.75; }
+        .sw-form-label { font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 4px; display: block; }
+        html.dark .sw-form-label { color: #94a3b8; }
+        .sw-form-input {
+            width: 100%; padding: 9px 12px; border-radius: 10px; font-size: 13px;
+            border: 1px solid #e2e8f0; background: #f8fafc;
+            transition: border-color 0.15s, box-shadow 0.15s;
+            box-sizing: border-box; font-family: inherit; color: #1e293b;
+        }
+        .sw-form-input:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.12); }
+        html.dark .sw-form-input { background: #0f172a; border-color: rgba(255,255,255,0.1); color: #e2e8f0; }
+        .sw-submit-btn {
+            width: 100%; padding: 11px; border-radius: 12px;
+            background: linear-gradient(135deg,#6366f1,#8b5cf6);
+            color: #fff; font-weight: 600; font-size: 13px;
+            border: none; cursor: pointer; transition: opacity 0.15s;
+        }
+        .sw-submit-btn:hover { opacity: 0.88; }
+        .sw-submit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        /* Thread view */
+        #sw-thread { overflow: hidden; }
+        .sw-thread-header {
+            padding: 10px 14px; border-bottom: 1px solid #f1f5f9;
+            display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+        }
+        html.dark .sw-thread-header { border-color: rgba(255,255,255,0.06); }
+        .sw-thread-subject { font-size: 13px; font-weight: 600; color: #1e293b; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        html.dark .sw-thread-subject { color: #e2e8f0; }
+        .sw-messages { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+        .sw-msg { max-width: 82%; padding: 8px 12px; border-radius: 14px; font-size: 13px; line-height: 1.45; word-break: break-word; }
+        .sw-msg-mine { align-self: flex-end; background: #6366f1; color: #fff; border-bottom-right-radius: 4px; }
+        .sw-msg-theirs { align-self: flex-start; background: #f1f5f9; color: #1e293b; border-bottom-left-radius: 4px; }
+        html.dark .sw-msg-theirs { background: #0f172a; color: #e2e8f0; }
+        .sw-msg-time { font-size: 10px; opacity: 0.65; margin-top: 3px; }
+        .sw-reply-bar {
+            padding: 10px 12px; border-top: 1px solid #f1f5f9;
+            display: flex; gap: 8px; align-items: flex-end; flex-shrink: 0;
+        }
+        html.dark .sw-reply-bar { border-color: rgba(255,255,255,0.06); }
+        .sw-reply-input {
+            flex: 1; padding: 8px 12px; border-radius: 10px; font-size: 13px;
+            border: 1px solid #e2e8f0; background: #f8fafc; resize: none;
+            max-height: 80px; font-family: inherit; color: #1e293b;
+            transition: border-color 0.15s;
+        }
+        .sw-reply-input:focus { outline: none; border-color: #6366f1; }
+        html.dark .sw-reply-input { background: #0f172a; border-color: rgba(255,255,255,0.1); color: #e2e8f0; }
+        .sw-send-btn {
+            width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+            background: linear-gradient(135deg,#6366f1,#8b5cf6);
+            border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: opacity 0.15s;
+        }
+        .sw-send-btn:hover { opacity: 0.85; }
+        .sw-send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .sw-send-btn svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+        .sw-resolved-note { text-align: center; font-size: 12px; color: #16a34a; padding: 8px; background: #f0fdf4; border-radius: 8px; margin: 0 14px 10px; }
+        html.dark .sw-resolved-note { background: rgba(22,163,74,0.15); color: #4ade80; }
+
+        /* Loading spinner */
+        .sw-spinner {
+            width: 20px; height: 20px; border: 2px solid #e2e8f0;
+            border-top-color: #6366f1; border-radius: 50%;
+            animation: sw-spin 0.7s linear infinite; margin: 24px auto;
+        }
+        @keyframes sw-spin { to { transform: rotate(360deg); } }
+
+        /* Mobile: full-width panel */
+        @media (max-width: 420px) {
+            #sw-panel { right: 8px; left: 8px; width: auto; bottom: 80px; }
+            #sw-bubble { bottom: 16px; right: 16px; }
+        }
+    </style>
+
+    <!-- Bubble button -->
+    <button id="sw-bubble" onclick="swToggle()" aria-label="Support">
+        <span id="sw-badge"></span>
+        <!-- Chat icon -->
+        <svg id="sw-icon-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <!-- X icon (hidden by default) -->
+        <svg id="sw-icon-close" viewBox="0 0 24 24" style="display:none"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+
+    <!-- Panel -->
+    <div id="sw-panel" role="dialog" aria-label="Support" aria-modal="true">
+        <!-- Header -->
+        <div class="sw-header">
+            <div>
+                <div class="sw-header-title">💬 Support</div>
+                <div class="sw-header-sub">We usually reply within a few hours</div>
+            </div>
+            <button class="sw-header-close" onclick="swToggle()" aria-label="Close">✕</button>
+        </div>
+
+        <!-- View: Home (ticket list) -->
+        <div id="sw-home" class="sw-view sw-active">
+            {% if current_user and current_user.is_authenticated %}
+            <button class="sw-new-btn" onclick="swShowNew()">+ New Ticket</button>
+            <div class="sw-tickets-label">Your Tickets</div>
+            <div id="sw-ticket-list"><div class="sw-spinner"></div></div>
+            {% else %}
+            <!-- Guest view -->
+            <div style="padding:8px 0">
+                <p style="font-size:13px;color:#64748b;text-align:center;margin-bottom:12px">
+                    Have a question? Send us a message!
+                </p>
+                <button class="sw-new-btn" onclick="swShowGuestForm()">💬 Contact Us</button>
+            </div>
+            <div style="padding:12px;background:#f8fafc;border-radius:12px;margin-top:8px">
+                <p style="font-size:12px;color:#475569;text-align:center">
+                    Already have an account?<br>
+                    <a href="{{ url_for('auth.login') }}" style="color:#6366f1;font-weight:600">Sign in</a> to view your tickets
+                </p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- View: Guest contact form -->
+        <div id="sw-guest" class="sw-view">
+            <div style="padding:8px 0 12px">
+                <p style="font-size:12px;color:#64748b;text-align:center">
+                    We'll get back to you via email
+                </p>
+            </div>
+            <div>
+                <label class="sw-form-label" for="sw-guest-name">Your Name</label>
+                <input id="sw-guest-name" class="sw-form-input" type="text" placeholder="John Doe" maxlength="100">
+            </div>
+            <div>
+                <label class="sw-form-label" for="sw-guest-email">Email Address</label>
+                <input id="sw-guest-email" class="sw-form-input" type="email" placeholder="you@example.com" maxlength="100">
+            </div>
+            <div>
+                <label class="sw-form-label" for="sw-guest-message">Message</label>
+                <textarea id="sw-guest-message" class="sw-form-input" rows="4" placeholder="How can we help you?" style="resize:none"></textarea>
+            </div>
+            <div id="sw-guest-error" style="display:none;color:#ef4444;font-size:12px;margin-top:8px;"></div>
+            <div id="sw-guest-success" style="display:none;color:#16a34a;font-size:12px;margin-top:8px;text-align:center;"></div>
+            <button class="sw-submit-btn" id="sw-guest-btn" onclick="swSubmitGuest()">Send Message</button>
+        </div>
+
+        <!-- View: New ticket form -->
+        <div id="sw-new" class="sw-view">
+            <button class="sw-back-btn" onclick="swShowHome()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                Back
+            </button>
+            <div>
+                <label class="sw-form-label" for="sw-subject">Subject</label>
+                <input id="sw-subject" class="sw-form-input" type="text" placeholder="e.g. Order not delivered" maxlength="120">
+            </div>
+            <div>
+                <label class="sw-form-label" for="sw-message">Message</label>
+                <textarea id="sw-message" class="sw-form-input" rows="4" placeholder="Describe your issue..." style="resize:none"></textarea>
+            </div>
+            <div id="sw-new-error" style="display:none;color:#ef4444;font-size:12px;"></div>
+            <button class="sw-submit-btn" id="sw-submit-btn" onclick="swSubmitNew()">Send Message</button>
+        </div>
+
+        <!-- View: Thread -->
+        <div id="sw-thread" class="sw-view">
+            <div class="sw-thread-header">
+                <button class="sw-back-btn" onclick="swShowHome()" style="flex-shrink:0">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <span class="sw-thread-subject" id="sw-thread-subject">—</span>
+                <span class="sw-status-pill" id="sw-thread-status"></span>
+            </div>
+            <div class="sw-messages" id="sw-messages"></div>
+            <div id="sw-resolved-note" class="sw-resolved-note" style="display:none">✅ This ticket has been resolved.</div>
+            <div class="sw-reply-bar" id="sw-reply-bar">
+                <textarea class="sw-reply-input" id="sw-reply-input" rows="1" placeholder="Type a reply…"
+                    oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,80)+'px'"
+                    onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();swSendReply();}"></textarea>
+                <button class="sw-send-btn" id="sw-send-btn" onclick="swSendReply()" aria-label="Send">
+                    <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        var _open   = false;
+        var _curTid = null;
+        var _pollTimer = null;
+        var _lastReplyCount = 0;
+
+        // ── Toggle panel ──────────────────────────────────────────────────────
+        window.swToggle = function() {
+            _open = !_open;
+            var panel = document.getElementById('sw-panel');
+            var chat  = document.getElementById('sw-icon-chat');
+            var close = document.getElementById('sw-icon-close');
+            panel.classList.toggle('sw-open', _open);
+            chat.style.display  = _open ? 'none'  : '';
+            close.style.display = _open ? ''      : 'none';
+            if (_open) {
+                swLoadTickets();
+            } else {
+                // Stop polling when panel closes
+                _stopPolling();
+            }
+        };
+
+        // ── View helpers ──────────────────────────────────────────────────────
+        function swShow(id) {
+            ['sw-home','sw-new','sw-thread','sw-guest'].forEach(function(v) {
+                var el = document.getElementById(v);
+                if (el) el.classList.toggle('sw-active', v === id);
+            });
+            // Stop polling when leaving thread view
+            if (id !== 'sw-thread') {
+                _stopPolling();
+            }
+        }
+        window.swShowHome = function() { 
+            swShow('sw-home'); 
+            if (typeof swLoadTickets === 'function') {
+                swLoadTickets();
+            }
+        };
+        window.swShowNew  = function() {
+            document.getElementById('sw-subject').value = '';
+            document.getElementById('sw-message').value = '';
+            document.getElementById('sw-new-error').style.display = 'none';
+            swShow('sw-new');
+        };
+        window.swShowGuestForm = function() {
+            document.getElementById('sw-guest-name').value = '';
+            document.getElementById('sw-guest-email').value = '';
+            document.getElementById('sw-guest-message').value = '';
+            document.getElementById('sw-guest-error').style.display = 'none';
+            document.getElementById('sw-guest-success').style.display = 'none';
+            swShow('sw-guest');
+        };
+
+        // ── Load ticket list ──────────────────────────────────────────────────
+        function swLoadTickets() {
+            {% if not current_user or not current_user.is_authenticated %}
+            return; // Skip for guests
+            {% endif %}
+            var list = document.getElementById('sw-ticket-list');
+            if (!list) return;
+            list.innerHTML = '<div class="sw-spinner"></div>';
+            // Add cache-busting timestamp to force fresh data
+            fetch('/api/widget/tickets?_=' + Date.now())
+                .then(function(r) { return r.json(); })
+                .then(function(tickets) {
+                    if (!tickets.length) {
+                        list.innerHTML = '<div class="sw-empty">No tickets yet.<br>Tap <strong>+ New Ticket</strong> to get help.</div>';
+                        return;
+                    }
+                    list.innerHTML = tickets.map(function(t) {
+                        var pill = 'sw-status-' + t.status;
+                        var label = t.status.replace('_',' ');
+                        
+                        // Check unread via localStorage
+                        var readKey = 'sw_read_' + t.id;
+                        var lastRead = localStorage.getItem(readKey);
+                        var isUnread = t.has_support_reply && t.last_reply_at && 
+                                       (!lastRead || t.last_reply_at > lastRead);
+                        
+                        var unreadBadge = isUnread
+                            ? '<span style="background:#ef4444;color:#fff;font-size:10px;font-weight:700;min-width:18px;height:18px;border-radius:99px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;margin-left:6px">New</span>'
+                            : '';
+                        return '<div class="sw-ticket-item" onclick="swOpenTicket(' + t.id + ')">'
+                            + '<div class="sw-ticket-row">'
+                            + '<span class="sw-ticket-subject">' + _esc(t.subject) + unreadBadge + '</span>'
+                            + '<span class="sw-status-pill ' + pill + '">' + _esc(label) + '</span>'
+                            + '</div>'
+                            + '<div class="sw-ticket-meta">' + t.reply_count + ' message' + (t.reply_count !== 1 ? 's' : '') + ' · ' + _esc(t.updated_at) + '</div>'
+                            + '</div>';
+                    }).join('');
+                    // Update bubble badge - count tickets with unread support replies
+                    var badge = document.getElementById('sw-badge');
+                    var unreadCount = tickets.filter(function(t) {
+                        var readKey = 'sw_read_' + t.id;
+                        var lastRead = localStorage.getItem(readKey);
+                        return t.has_support_reply && t.last_reply_at && (!lastRead || t.last_reply_at > lastRead);
+                    }).length;
+                    badge.textContent = unreadCount;
+                    badge.style.display = unreadCount > 0 ? 'flex' : 'none';
+                })
+                .catch(function() {
+                    list.innerHTML = '<div class="sw-empty">Could not load tickets.</div>';
+                });
+        }
+
+        // ── Open a ticket thread ──────────────────────────────────────────────
+        window.swOpenTicket = function(tid, forceRefresh) {
+            console.log('[Widget] Opening ticket', tid);
+            
+            // Check if user is admin by checking if admin menu exists
+            var isAdmin = document.querySelector('a[href="/admin/support"]') !== null;
+            console.log('[Widget] Is admin?', isAdmin);
+            
+            if (isAdmin) {
+                console.log('[Widget] Admin detected, redirecting to admin page');
+                // Redirect admins to the full admin ticket page
+                window.location.href = '/admin/support/' + tid;
+                return;
+            }
+            
+            console.log('[Widget] Regular user, opening in widget');
+            
+            // Mark as read in localStorage
+            _markRead(tid);
+            
+            // Always fetch fresh data (no caching)
+            _curTid = tid;
+            _stopPolling(); // Stop any existing polling
+            document.getElementById('sw-thread-subject').textContent = '…';
+            document.getElementById('sw-messages').innerHTML = '<div class="sw-spinner"></div>';
+            swShow('sw-thread');
+            _loadThread(tid, true); // true = scroll to bottom
+            _startPolling(); // Start polling for new messages
+        };
+
+        // ── Load thread data ──────────────────────────────────────────────────
+        function _loadThread(tid, scrollToBottom) {
+            console.log('[Widget] Loading thread', tid, 'scrollToBottom:', scrollToBottom);
+            // Add cache-busting timestamp to force fresh data
+            fetch('/api/widget/tickets/' + tid + '?_=' + Date.now())
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    document.getElementById('sw-thread-subject').textContent = data.subject;
+                    var pill = document.getElementById('sw-thread-status');
+                    pill.textContent = data.status.replace('_',' ');
+                    pill.className   = 'sw-status-pill sw-status-' + data.status;
+
+                    var msgs = document.getElementById('sw-messages');
+                    var currentReplyCount = data.replies.length;
+                    
+                    // Check if there are new messages
+                    var hasNewMessages = _lastReplyCount > 0 && currentReplyCount > _lastReplyCount;
+                    _lastReplyCount = currentReplyCount;
+
+                    msgs.innerHTML = data.replies.map(function(r) {
+                        return '<div class="sw-msg ' + (r.is_mine ? 'sw-msg-mine' : 'sw-msg-theirs') + '">'
+                            + '<div>' + _esc(r.message).replace(/\n/g,'<br>') + '</div>'
+                            + '<div class="sw-msg-time">' + _esc(r.created_at) + '</div>'
+                            + '</div>';
+                    }).join('');
+                    
+                    if (scrollToBottom || hasNewMessages) {
+                        msgs.scrollTop = msgs.scrollHeight;
+                    }
+
+                    var resolved = data.status === 'resolved';
+                    document.getElementById('sw-reply-bar').style.display    = resolved ? 'none' : '';
+                    document.getElementById('sw-resolved-note').style.display = resolved ? ''     : 'none';
+                    
+                    // Stop polling if ticket is resolved
+                    if (resolved) {
+                        _stopPolling();
+                    }
+                })
+                .catch(function() {
+                    document.getElementById('sw-messages').innerHTML = '<div class="sw-empty">Could not load messages.</div>';
+                });
+        }
+
+        // ── Polling helpers ───────────────────────────────────────────────────
+        function _startPolling() {
+            _stopPolling(); // Clear any existing timer
+            console.log('[Widget] Starting polling for ticket', _curTid);
+            _pollTimer = setInterval(function() {
+                // Check if we're still viewing the thread
+                var threadView = document.getElementById('sw-thread');
+                var isThreadActive = threadView && threadView.classList.contains('sw-active');
+                console.log('[Widget] Poll check - tid:', _curTid, 'open:', _open, 'active:', isThreadActive);
+                if (_curTid && _open && isThreadActive) {
+                    console.log('[Widget] Polling for new messages...');
+                    _loadThread(_curTid, false); // false = don't auto-scroll (user might be reading)
+                }
+            }, 5000); // Poll every 5 seconds
+        }
+
+        function _stopPolling() {
+            if (_pollTimer) {
+                console.log('[Widget] Stopping polling');
+                clearInterval(_pollTimer);
+                _pollTimer = null;
+            }
+            _lastReplyCount = 0;
+        }
+
+        // ── Submit new ticket ─────────────────────────────────────────────────
+        window.swSubmitNew = function() {
+            var subject = document.getElementById('sw-subject').value.trim();
+            var message = document.getElementById('sw-message').value.trim();
+            var errEl   = document.getElementById('sw-new-error');
+            var btn     = document.getElementById('sw-submit-btn');
+            errEl.style.display = 'none';
+            if (!subject || !message) {
+                errEl.textContent = 'Please fill in both fields.';
+                errEl.style.display = 'block';
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = 'Sending…';
+            fetch('/api/widget/tickets/new', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ subject: subject, message: message })
+            })
+            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+            .then(function(res) {
+                btn.disabled = false;
+                btn.textContent = 'Send Message';
+                if (!res.ok) {
+                    errEl.textContent = res.data.error || 'Something went wrong.';
+                    errEl.style.display = 'block';
+                    return;
+                }
+                swOpenTicket(res.data.id);
+            })
+            .catch(function() {
+                btn.disabled = false;
+                btn.textContent = 'Send Message';
+                errEl.textContent = 'Network error. Please try again.';
+                errEl.style.display = 'block';
+            });
+        };
+
+        // ── Submit guest contact ──────────────────────────────────────────────
+        window.swSubmitGuest = function() {
+            var name    = document.getElementById('sw-guest-name').value.trim();
+            var email   = document.getElementById('sw-guest-email').value.trim();
+            var message = document.getElementById('sw-guest-message').value.trim();
+            var errEl   = document.getElementById('sw-guest-error');
+            var succEl  = document.getElementById('sw-guest-success');
+            var btn     = document.getElementById('sw-guest-btn');
+            
+            errEl.style.display = 'none';
+            succEl.style.display = 'none';
+            
+            if (!name || !email || !message) {
+                errEl.textContent = 'Please fill in all fields.';
+                errEl.style.display = 'block';
+                return;
+            }
+            
+            btn.disabled = true;
+            btn.textContent = 'Sending…';
+            
+            fetch('/api/widget/guest-contact', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name, email: email, message: message })
+            })
+            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+            .then(function(res) {
+                btn.disabled = false;
+                btn.textContent = 'Send Message';
+                if (!res.ok) {
+                    errEl.textContent = res.data.error || 'Something went wrong.';
+                    errEl.style.display = 'block';
+                    return;
+                }
+                // Show success message
+                succEl.textContent = '✅ ' + res.data.message;
+                succEl.style.display = 'block';
+                // Clear form
+                document.getElementById('sw-guest-name').value = '';
+                document.getElementById('sw-guest-email').value = '';
+                document.getElementById('sw-guest-message').value = '';
+                // Auto-close after 3 seconds
+                setTimeout(function() { swToggle(); }, 3000);
+            })
+            .catch(function() {
+                btn.disabled = false;
+                btn.textContent = 'Send Message';
+                errEl.textContent = 'Network error. Please try again.';
+                errEl.style.display = 'block';
+            });
+        };
+
+        // ── Send reply ────────────────────────────────────────────────────────
+        var _sending = false; // Guard against double-submit
+        window.swSendReply = function() {
+            if (!_curTid || _sending) return;
+            var input = document.getElementById('sw-reply-input');
+            var btn   = document.getElementById('sw-send-btn');
+            var msg   = input.value.trim();
+            if (!msg) return;
+            _sending = true;
+            btn.disabled = true;
+            input.disabled = true;
+            fetch('/api/widget/tickets/' + _curTid + '/reply', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: msg })
+            })
+            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+            .then(function(res) {
+                _sending = false;
+                btn.disabled = false;
+                input.disabled = false;
+                if (!res.ok) { alert(res.data.error || 'Could not send reply.'); return; }
+                input.value = '';
+                input.style.height = 'auto';
+                var msgs = document.getElementById('sw-messages');
+                var el = document.createElement('div');
+                el.className = 'sw-msg sw-msg-mine';
+                el.innerHTML = '<div>' + _esc(msg).replace(/\n/g,'<br>') + '</div>'
+                    + '<div class="sw-msg-time">' + _esc(res.data.created_at) + '</div>';
+                msgs.appendChild(el);
+                msgs.scrollTop = msgs.scrollHeight;
+            })
+            .catch(function() {
+                _sending = false;
+                btn.disabled = false;
+                input.disabled = false;
+                alert('Network error. Please try again.');
+            });
+        };
+
+        // ── Escape HTML ───────────────────────────────────────────────────────
+        function _esc(str) {
+            return String(str)
+                .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        // ── Mark ticket as read in localStorage ───────────────────────────────
+        function _markRead(tid) {
+            try {
+                localStorage.setItem('sw_read_' + tid, new Date().toISOString());
+            } catch(e) {}
+        }
+
+        // Load badge count on page load (non-blocking)
+        window.addEventListener('load', function() {
+            setTimeout(function() {
+                fetch('/api/widget/tickets')
+                    .then(function(r) { return r.json(); })
+                    .then(function(tickets) {
+                        var unreadCount = tickets.filter(function(t) {
+                            var lastRead = localStorage.getItem('sw_read_' + t.id);
+                            return t.has_support_reply && t.last_reply_at && (!lastRead || t.last_reply_at > lastRead);
+                        }).length;
+                        var badge = document.getElementById('sw-badge');
+                        if (badge && unreadCount > 0) { 
+                            badge.textContent = unreadCount; 
+                            badge.style.display = 'flex'; 
+                        }
+                    }).catch(function() {});
+            }, 1200);
+        });
+    })();
+    </script>
+    {% endif %}
+    <!-- ── End Support Widget ─────────────────────────────────────────────── -->
+
+    <!-- Session timeout (30 min inactivity) -->
+    {% if current_user and current_user.is_authenticated %}
+    <script>
+    (function() {
+        var TIMEOUT = 30 * 60 * 1000;
+        var timer;
+        function reset() {
+            clearTimeout(timer);
+            timer = setTimeout(function() { window.location.href = '/logout'; }, TIMEOUT);
+        }
+        ['click','keydown','touchstart'].forEach(function(e) {
+            document.addEventListener(e, reset, { passive: true });
+        });
+        reset();
+    })();
+    </script>
+    {% endif %}
+
+    <!-- PWA Service Worker -->
+    <script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+            navigator.serviceWorker.register('/static/sw.js')
+                .then(function(reg) { console.log('SW registered:', reg.scope); })
+                .catch(function(e) { console.log('SW error:', e); });
+        });
+    }
+    </script>
+    <!-- Load announcements (deferred, non-blocking) -->
+    <script>
+    window.addEventListener('load', function() {
+        setTimeout(function() {
+            fetch('/api/announcements')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (!data.length) return;
+
+                    var DISMISS_TTL = 24 * 60 * 60 * 1000; // 24 hours
+                    var now = Date.now();
+
+                    // Load dismissed IDs from localStorage
+                    var dismissed = {};
+                    try { dismissed = JSON.parse(localStorage.getItem('ann_dismissed') || '{}'); } catch(e) {}
+
+                    // Filter out announcements dismissed within the TTL
+                    var visible = data.filter(function(a) {
+                        var ts = dismissed[a.id];
+                        return !ts || (now - ts) > DISMISS_TTL;
+                    });
+
+                    if (!visible.length) return;
+
+                    var colors = {
+                        info:    { bg: '#eff6ff', border: '#bfdbfe', text: '#1e40af' },
+                        warning: { bg: '#fffbeb', border: '#fde68a', text: '#92400e' },
+                        success: { bg: '#f0fdf4', border: '#bbf7d0', text: '#166534' },
+                        error:   { bg: '#fef2f2', border: '#fecaca', text: '#991b1b' }
+                    };
+                    var banner = document.getElementById('announcementBanner');
+                    banner.innerHTML = visible.map(function(a) {
+                        var c = colors[a.type] || colors.info;
+                        return '<div data-ann-id="' + a.id + '" style="background:' + c.bg + ';border-bottom:1px solid ' + c.border + ';color:' + c.text + ';padding:8px 16px;font-size:13px;font-weight:500;display:flex;align-items:center;justify-content:space-between">'
+                            + '<span>' + a.message + '</span>'
+                            + '<button onclick="dismissBanner(this)" style="background:none;border:none;cursor:pointer;color:' + c.text + ';opacity:0.6;font-size:18px;line-height:1;padding:0 0 0 12px" title="Dismiss for 24h">✕</button>'
+                            + '</div>';
+                    }).join('');
+                    banner.style.display = 'block';
+                    document.body.style.paddingTop = banner.offsetHeight + 'px';
+                })
+                .catch(function() {});
+        }, 500);
+    });
+
+    function dismissBanner(btn) {
+        var row = btn.parentElement;
+        var annId = row.getAttribute('data-ann-id');
+
+        // Save dismissal timestamp
+        if (annId) {
+            var dismissed = {};
+            try { dismissed = JSON.parse(localStorage.getItem('ann_dismissed') || '{}'); } catch(e) {}
+            dismissed[annId] = Date.now();
+            // Clean up old entries (older than 7 days) to avoid localStorage bloat
+            var WEEK = 7 * 24 * 60 * 60 * 1000;
+            Object.keys(dismissed).forEach(function(k) {
+                if (Date.now() - dismissed[k] > WEEK) delete dismissed[k];
+            });
+            localStorage.setItem('ann_dismissed', JSON.stringify(dismissed));
+        }
+
+        // Animate out
+        row.style.transition = 'opacity 0.3s ease, max-height 0.3s ease';
+        row.style.opacity = '0';
+        row.style.overflow = 'hidden';
+        row.style.maxHeight = row.offsetHeight + 'px';
+        setTimeout(function() {
+            row.style.maxHeight = '0';
+            row.style.padding = '0';
+        }, 10);
+        setTimeout(function() {
+            row.remove();
+            var banner = document.getElementById('announcementBanner');
+            if (!banner || !banner.children.length) {
+                if (banner) banner.style.display = 'none';
+                document.body.style.paddingTop = '0';
+            } else {
+                document.body.style.paddingTop = banner.offsetHeight + 'px';
+            }
+        }, 320);
+    }
+    </script>
+
+    <!-- PWA Install Prompt -->
+    <div id="pwaInstallBanner" style="display:none;position:fixed;bottom:80px;left:16px;right:16px;background:#2563eb;color:white;padding:16px;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,0.2);z-index:9999;font-family:sans-serif">
+        <div style="display:flex;align-items:center;gap:12px">
+            <img src="/static/logo.png" alt="BDOZ" style="width:40px;height:40px;border-radius:10px;background:white;padding:4px">
+            <div style="flex:1">
+                <p style="margin:0;font-weight:600;font-size:14px">Install Best Data Offer Zone</p>
+                <p style="margin:4px 0 0;font-size:12px;opacity:0.9">Add to home screen for quick access</p>
+            </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+            <button id="pwaInstallBtn" style="flex:1;background:white;color:#2563eb;border:none;padding:10px;border-radius:10px;font-weight:600;font-size:13px;cursor:pointer">Install</button>
+            <button id="pwaDismissBtn" style="background:rgba(255,255,255,0.2);color:white;border:none;padding:10px 16px;border-radius:10px;font-size:13px;cursor:pointer">Later</button>
+        </div>
+    </div>
+
+    <!-- Service Worker Registration -->
+    <script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+            navigator.serviceWorker.register('/static/sw.js')
+                .then(function(reg) {
+                    console.log('[PWA] Service Worker registered:', reg.scope);
+                })
+                .catch(function(err) {
+                    console.log('[PWA] Service Worker registration failed:', err);
+                });
+        });
+    }
+
+    // PWA Install Prompt
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', function(e) {
+        e.preventDefault();
+        deferredPrompt = e;
+        const banner = document.getElementById('pwaInstallBanner');
+        if (banner) banner.style.display = 'block';
+    });
+
+    document.getElementById('pwaInstallBtn')?.addEventListener('click', async function() {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        console.log('[PWA] Install prompt outcome:', outcome);
+        deferredPrompt = null;
+        document.getElementById('pwaInstallBanner').style.display = 'none';
+    });
+
+    document.getElementById('pwaDismissBtn')?.addEventListener('click', function() {
+        document.getElementById('pwaInstallBanner').style.display = 'none';
+    });
+
+    window.addEventListener('appinstalled', function() {
+        console.log('[PWA] App installed');
+        deferredPrompt = null;
+        document.getElementById('pwaInstallBanner').style.display = 'none';
+    });
+    </script>
+
+    <!-- Mobile Bottom Navigation (shown on small screens via layout block) -->
+    {% block mobile_bottom_nav %}{% endblock %}
+  </body>
+</html>

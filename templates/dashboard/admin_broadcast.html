@@ -1,0 +1,175 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Broadcast Email{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-2">Broadcast Email</h1>
+<p class="text-slate-500 text-sm mb-6">Send a message to all agents, all subagents, or everyone at once.</p>
+
+<div class="max-w-2xl">
+    <!-- Recipient counts -->
+    <div class="grid grid-cols-3 gap-4 mb-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+            <p class="text-2xl font-bold text-blue-600">{{ agent_count }}</p>
+            <p class="text-xs text-slate-400 mt-1 uppercase tracking-wide">Agents</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+            <p class="text-2xl font-bold text-purple-600">{{ subagent_count }}</p>
+            <p class="text-xs text-slate-400 mt-1 uppercase tracking-wide">Subagents</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+            <p class="text-2xl font-bold text-slate-800">{{ agent_count + subagent_count }}</p>
+            <p class="text-xs text-slate-400 mt-1 uppercase tracking-wide">Total</p>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-6">
+        <form method="POST" action="{{ url_for('dashboard.admin_broadcast') }}" id="broadcastForm" class="space-y-5">
+
+            <!-- Target -->
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Send To</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <label class="flex items-center space-x-2 p-3 border-2 border-slate-100 rounded-xl cursor-pointer hover:border-blue-300 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="target" value="all" checked class="accent-blue-600">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-700">Everyone</p>
+                            <p class="text-xs text-slate-400">{{ agent_count + subagent_count }} users</p>
+                        </div>
+                    </label>
+                    <label class="flex items-center space-x-2 p-3 border-2 border-slate-100 rounded-xl cursor-pointer hover:border-blue-300 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="target" value="agent" class="accent-blue-600">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-700">Agents only</p>
+                            <p class="text-xs text-slate-400">{{ agent_count }} users</p>
+                        </div>
+                    </label>
+                    <label class="flex items-center space-x-2 p-3 border-2 border-slate-100 rounded-xl cursor-pointer hover:border-blue-300 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="target" value="subagent" class="accent-blue-600">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-700">Subagents only</p>
+                            <p class="text-xs text-slate-400">{{ subagent_count }} users</p>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Subject -->
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Subject</label>
+                <input type="text" name="subject" required placeholder="e.g. New bundle prices available!"
+                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+            </div>
+
+            <!-- Body -->
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Message</label>
+                <textarea name="body" rows="8" required
+                    placeholder="Write your message here. Line breaks are preserved."
+                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"></textarea>
+                <p class="text-xs text-slate-400 mt-1">Each user receives a personalised email. Their email address is not shared with others.</p>
+            </div>
+
+            <button type="button" onclick="confirmBroadcast()"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all flex items-center justify-center space-x-2">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Send Broadcast Email</span>
+            </button>
+            <button type="button" onclick="confirmDryRun()"
+                class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl transition-all flex items-center justify-center space-x-2 mt-3">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+                <span>Preview Recipients</span>
+            </button>
+        </form>
+
+    {% if preview_users %}
+    <div class="mt-6 bg-white rounded-2xl border border-slate-200 p-6">
+        <h3 class="text-sm font-semibold text-slate-700 mb-2">
+            {% if dry_run %}Dry-run preview{% else %}Broadcast started{% endif %}
+        </h3>
+        <p class="text-xs text-slate-500 mb-3">
+            Subject: <strong>{{ preview_subject }}</strong><br>
+            Target: <strong>{{ preview_target }}</strong><br>
+            Recipients: <strong>{{ preview_users|length }}</strong>
+        </p>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm border border-slate-200 rounded-xl overflow-hidden">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">#</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Username</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Email</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Role</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for u in preview_users %}
+                    <tr>
+                        <td class="px-3 py-2 text-slate-500 text-xs">{{ loop.index }}</td>
+                        <td class="px-3 py-2 text-slate-700 text-xs">{{ u.username }}</td>
+                        <td class="px-3 py-2 text-slate-700 text-xs">{{ u.email }}</td>
+                        <td class="px-3 py-2 text-xs capitalize">{{ u.role }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if broadcast_result %}
+    <div class="mt-6 bg-white rounded-2xl border border-slate-200 p-6">
+        <h3 class="text-sm font-semibold text-slate-700 mb-2">Last broadcast result</h3>
+        <p class="text-xs text-slate-500 mb-1">
+            Subject: <strong>{{ broadcast_result.subject }}</strong><br>
+            Target: <strong>{{ broadcast_result.target }}</strong>
+        </p>
+        <p class="text-sm text-slate-700">
+            Sent: <strong class="text-green-600">{{ broadcast_result.sent }}</strong> |
+            Failed: <strong class="text-red-600">{{ broadcast_result.failed }}</strong> |
+            Total: {{ broadcast_result.total }}
+        </p>
+    </div>
+    {% endif %}
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function confirmBroadcast() {
+    const subject = document.querySelector('[name="subject"]').value.trim();
+    const body    = document.querySelector('[name="body"]').value.trim();
+    if (!subject || !body) {
+        alert('Please fill in both Subject and Message.');
+        return;
+    }
+    const target = document.querySelector('[name="target"]:checked').value;
+    const label  = target === 'agent' ? 'all agents' : target === 'subagent' ? 'all subagents' : 'everyone';
+    if (!confirm(`Send "${subject}" to ${label}?`)) return;
+
+    const btn = document.querySelector('#broadcastForm button[type="button"]');
+    btn.disabled = true;
+    btn.innerHTML = '<div class="inline-block w-4 h-4 border-2 border-white/60 border-t-white rounded-full animate-spin mr-2"></div> Sending…';
+
+    document.getElementById('broadcastForm').submit();
+}
+
+function confirmDryRun() {
+    const subject = document.querySelector('[name="subject"]').value.trim();
+    const body    = document.querySelector('[name="body"]').value.trim();
+    if (!subject || !body) {
+        alert('Please fill in both Subject and Message to preview recipients.');
+        return;
+    }
+    const target = document.querySelector('[name="target"]:checked').value;
+    const label  = target === 'agent' ? 'all agents' : target === 'subagent' ? 'all subagents' : 'everyone';
+    if (!confirm(`Preview recipients for "${subject}" to ${label}? No emails will be sent.`)) return;
+
+    const form = document.getElementById('broadcastForm');
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'dry_run';
+    input.value = '1';
+    form.appendChild(input);
+    form.submit();
+}
+</script>
+{% endblock %}

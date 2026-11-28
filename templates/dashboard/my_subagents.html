@@ -1,0 +1,96 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}My Subagents{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-2">My Subagents & Referrals</h1>
+<p class="text-slate-500 text-sm mb-6">{{ subagents|length }} subagent{{ 's' if subagents|length != 1 else '' }} registered under you.</p>
+
+<!-- Summary Stats -->
+{% if subagents %}
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+        <p class="text-xs font-semibold text-slate-400 uppercase mb-1">Total Subagents</p>
+        <p class="text-2xl font-bold text-slate-900">{{ subagents|length }}</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+        <p class="text-xs font-semibold text-slate-400 uppercase mb-1">Active</p>
+        <p class="text-2xl font-bold text-green-600">{{ subagents|selectattr('is_active')|selectattr('is_approved')|list|length }}</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+        <p class="text-xs font-semibold text-slate-400 uppercase mb-1">Total Orders</p>
+        <p class="text-2xl font-bold text-blue-600">{{ stats.values()|sum(attribute='orders') }}</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+        <p class="text-xs font-semibold text-slate-400 uppercase mb-1">Total Sales</p>
+        <p class="text-2xl font-bold text-indigo-600">GH₵{{ '%.2f'|format(stats.values()|sum(attribute='sales')) }}</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- Referral Link -->
+<div class="glass-card rounded-2xl p-5 mb-6">
+    <div class="flex items-center justify-between mb-2">
+        <h2 class="font-bold text-sm">🔗 Your Referral Link</h2>
+        <span class="text-xs text-slate-400">Anyone who registers via this link becomes your subagent</span>
+    </div>
+    <div class="flex items-center gap-2">
+        <code class="flex-1 bg-slate-50 px-3 py-2 rounded-xl text-xs font-mono text-slate-600 break-all" id="refLink">{{ referral_link }}</code>
+        <button onclick="navigator.clipboard.writeText('{{ referral_link }}'); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy',2000)"
+            class="shrink-0 px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl hover:bg-blue-700">Copy</button>
+        <a href="https://wa.me/?text={{ referral_link | urlencode }}" target="_blank"
+            class="shrink-0 px-4 py-2 bg-green-500 text-white text-xs font-semibold rounded-xl hover:bg-green-600">
+            📲 WhatsApp
+        </a>
+    </div>
+</div>
+
+{% if subagents %}
+<div class="glass-card rounded-2xl overflow-hidden table-scroll">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 border-b border-slate-200">
+            <tr>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Name</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Email</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Wallet</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Orders</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Sales</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Status</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Joined</th>
+                <th class="px-4 py-3"></th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for sa in subagents %}
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-semibold">{{ sa.username }}</td>
+                <td class="px-4 py-3 text-slate-500 text-xs">{{ sa.email }}</td>
+                <td class="px-4 py-3 font-semibold text-green-600">
+                    GH₵{{ '%.2f'|format(sa.wallet.balance|float) if sa.wallet else '0.00' }}
+                </td>
+                <td class="px-4 py-3 text-slate-600">{{ stats[sa.id].orders }}</td>
+                <td class="px-4 py-3 font-semibold text-slate-800">GH₵{{ '%.2f'|format(stats[sa.id].sales) }}</td>
+                <td class="px-4 py-3">
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                        {% if sa.is_active and sa.is_approved %}bg-green-100 text-green-600
+                        {% elif not sa.is_approved %}bg-amber-100 text-amber-600
+                        {% else %}bg-red-100 text-red-600{% endif %}">
+                        {% if not sa.is_approved %}Pending{% elif not sa.is_active %}Inactive{% else %}Active{% endif %}
+                    </span>
+                </td>
+                <td class="px-4 py-3 text-slate-400 text-xs">{{ sa.created_at.strftime('%d %b %Y') }}</td>
+                <td class="px-4 py-3">
+                    <a href="{{ url_for('dashboard.subagent_orders', user_id=sa.id) }}"
+                        class="text-xs text-blue-600 hover:underline font-semibold">Orders</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="glass-card rounded-2xl p-12 text-center">
+    <i data-lucide="users" class="w-12 h-12 text-slate-300 mx-auto mb-4"></i>
+    <p class="text-slate-400 font-medium">No subagents yet</p>
+    <p class="text-slate-400 text-sm mt-1">Share your referral link above to recruit subagents</p>
+</div>
+{% endif %}
+{% endblock %}

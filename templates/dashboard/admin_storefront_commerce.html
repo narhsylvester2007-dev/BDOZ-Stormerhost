@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Storefront Commerce Administration</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 28px 16px; background: #f8fafc; color: #1e293b; font-family: system-ui, sans-serif; }
+        main { width: min(1200px, 100%); margin: 0 auto; }
+        section { margin-top: 20px; padding: 22px; background: white; border: 1px solid #e2e8f0; border-radius: 14px; }
+        .scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 760px; font-size: 14px; }
+        th, td { padding: 11px 9px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+        th { color: #475569; background: #f8fafc; }
+        input, textarea { display: block; width: 100%; min-width: 150px; margin: 5px 0; padding: 8px; border: 1px solid #cbd5e1; border-radius: 7px; font: inherit; }
+        button { padding: 8px 11px; border: 0; border-radius: 7px; background: #2563eb; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+        .danger { background: #b91c1c; }
+        .message { margin: 10px 0; padding: 10px 12px; border-radius: 8px; background: #ecfdf5; color: #166534; }
+        .muted { color: #64748b; font-size: 12px; }
+        .wallets { display: flex; flex-wrap: wrap; gap: 12px; }
+        .wallet { padding: 12px; border: 1px solid #e2e8f0; border-radius: 9px; }
+    </style>
+    {% include 'public/rounded_rectangles.html' %}
+</head>
+<body>
+<main>
+    <h1>Storefront commerce</h1>
+    <p>Review shop orders, record completed customer refunds, and manage shop payout requests.</p>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="message" role="status">{{ message }}</div>
+    {% endfor %}
+
+    <section>
+        <h2>Orders awaiting provider confirmation</h2>
+        <p>Check the provider's records before taking action. Never mark an order unplaced unless the provider confirms that it was not accepted. Wait at least five minutes before reconciling an uncertain admin retry.</p>
+        <div class="scroll">
+            <table>
+                <thead><tr><th>Order / shop</th><th>Bundle / recipient</th><th>Provider</th><th>Reconciliation</th></tr></thead>
+                <tbody>
+                {% for order in uncertain_orders %}
+                <tr>
+                    <td>{{ order.reference }}<div class="muted">{{ order.storefront.name }}</div>
+                        {% for event in order.delivery_status_events if event.source == 'provider_unknown' %}
+                        <div class="muted">{{ event.message }}</div>
+                        {% endfor %}
+                    </td>
+                    <td>{{ order.network }} · {{ order.volume }}<div class="muted">{{ order.recipient }}</div></td>
+                    <td>{{ order.provider }}</td>
+                    <td>
+                        <form method="post">
+                            <input type="hidden" name="form_token" value="{{ form_token }}">
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <input name="provider_ref" maxlength="100" placeholder="Confirmed provider order reference" required>
+                            <button name="action" value="owner_order_confirm_accepted">Confirm accepted</button>
+                        </form>
+                        <form method="post" onsubmit="return confirm('Has the provider confirmed that this order was NOT accepted?');">
+                            <input type="hidden" name="form_token" value="{{ form_token }}">
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <button class="danger" name="action" value="owner_order_confirm_rejected">Confirm not accepted</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4">No orders awaiting provider confirmation.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section>
+        <h2>Shop balances</h2>
+        <div class="wallets">
+            {% for wallet in wallets %}
+            <div class="wallet">
+                <strong>{{ wallet.storefront.name }}</strong><br>
+                GH₵{{ '%.2f'|format(wallet.balance) }}
+            </div>
+            {% else %}
+            <p>No storefront balances yet.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section>
+        <h2>Payout requests</h2>
+        <div class="scroll">
+            <table>
+                <thead><tr><th>Shop / reference</th><th>Amount</th><th>Destination</th><th>Status</th><th>Admin action</th></tr></thead>
+                <tbody>
+                {% for payout in payouts %}
+                <tr>
+                    <td>{{ payout.storefront.name }}<div class="muted">{{ payout.reference }} · {{ payout.created_at.strftime('%Y-%m-%d %H:%M') }}</div></td>
+                    <td>GH₵{{ '%.2f'|format(payout.amount) }}</td>
+                    <td>{{ payout.momo_network }} · {{ payout.momo_number }}</td>
+                    <td>{{ payout.status|title }}{% if payout.payment_reference %}<div class="muted">{{ payout.payment_reference }}</div>{% endif %}{% if payout.review_note %}<div class="muted">{{ payout.review_note }}</div>{% endif %}</td>
+                    <td>
+                    {% if payout.status == 'pending' %}
+                    <form method="post">
+                        <input type="hidden" name="form_token" value="{{ form_token }}">
+                        <input type="hidden" name="payout_id" value="{{ payout.id }}">
+                        <input name="payment_reference" maxlength="100" placeholder="External payment reference" required>
+                        <button name="action" value="payout_paid">Record as paid</button>
+                    </form>
+                    <form method="post">
+                        <input type="hidden" name="form_token" value="{{ form_token }}">
+                        <input type="hidden" name="payout_id" value="{{ payout.id }}">
+                        <input name="reason" maxlength="500" placeholder="Reason for rejection" required>
+                        <button class="danger" name="action" value="payout_reject">Reject and release</button>
+                    </form>
+                    {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5">No payout requests.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section>
+        <h2>Shop-agent earnings withdrawals</h2>
+        <p>These are requests routed to BDOZ by the shop owner. Confirm the external MoMo payment before recording it.</p>
+        <div class="scroll">
+            <table>
+                <thead><tr><th>Shop / agent</th><th>Amount</th><th>Destination</th><th>Status</th><th>Admin action</th></tr></thead>
+                <tbody>
+                {% for payout in agent_payouts %}
+                <tr>
+                    <td>{{ payout.storefront.name }} / {{ payout.agent.display_name }}<div class="muted">{{ payout.reference }} · {{ payout.created_at.strftime('%Y-%m-%d %H:%M') }}</div></td>
+                    <td>GH₵{{ '%.2f'|format(payout.amount) }}</td>
+                    <td>{{ payout.momo_network }} · {{ payout.momo_number }}</td>
+                    <td>{{ payout.status|title }}{% if payout.payment_reference %}<div class="muted">{{ payout.payment_reference }}</div>{% endif %}{% if payout.review_note %}<div class="muted">{{ payout.review_note }}</div>{% endif %}</td>
+                    <td>
+                    {% if payout.status == 'pending' %}
+                    <form method="post">
+                        <input type="hidden" name="form_token" value="{{ form_token }}">
+                        <input type="hidden" name="agent_payout_id" value="{{ payout.id }}">
+                        <input name="payment_reference" maxlength="100" placeholder="External payment reference" required>
+                        <button name="action" value="agent_payout_paid">Record as paid</button>
+                    </form>
+                    <form method="post">
+                        <input type="hidden" name="form_token" value="{{ form_token }}">
+                        <input type="hidden" name="agent_payout_id" value="{{ payout.id }}">
+                        <input name="reason" maxlength="500" placeholder="Reason for rejection" required>
+                        <button class="danger" name="action" value="agent_payout_reject">Reject and release</button>
+                    </form>
+                    {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5">No shop-agent withdrawal requests routed to BDOZ.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <h2>Recent storefront orders</h2>
+            <form method="post">
+                <input type="hidden" name="form_token" value="{{ form_token }}">
+                <button name="action" value="sync_orders">Sync active order statuses</button>
+            </form>
+        </div>
+        <div class="scroll">
+            <table>
+                <thead><tr><th>Order</th><th>Shop / agent</th><th>Bundle / recipient</th><th>Payment</th><th>Admin actions</th></tr></thead>
+                <tbody>
+                {% for order in orders %}
+                <tr id="storefront-order-{{ order.id }}">
+                    <td>{{ order.reference }}<div class="muted">{{ order.created_at.strftime('%Y-%m-%d %H:%M') }}</div></td>
+                    <td>{{ order.storefront.name }}<div class="muted">{{ order.agent.display_name if order.agent else 'Store owner' }}</div></td>
+                    <td>{{ order.network }} · {{ order.volume }}<div class="muted">{{ order.recipient }}</div></td>
+                    <td>{{ order.status|replace('_', ' ')|title }}<div class="muted">{{ order.payment_status|replace('_', ' ')|title }} · GH₵{{ '%.2f'|format(order.charge_amount) }}</div><div class="muted">Payment method: {{ order.payment_mode|replace('_', ' ')|title }}</div></td>
+                    <td>
+                    {% if order.status == 'failed' and order.payment_mode == 'owner_wallet' and order.payment_status in ('failed', 'refund_required') and not order.refund_request %}
+                        <form method="post" onsubmit="return confirm('Has the provider confirmed the previous order was not delivered? {% if order.payment_status == 'failed' %}The owner wallet will be charged again if it has enough balance.{% else %}The retained payment will be used; the owner wallet will not be charged again.{% endif %}');">
+                            <input type="hidden" name="form_token" value="{{ form_token }}">
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <input name="confirmation" maxlength="100" placeholder="Provider confirmation reference" required>
+                            <label><input type="checkbox" name="confirmed" value="yes" required style="display:inline;width:auto;min-width:0"> Provider confirmed no delivery</label>
+                            <button name="action" value="admin_retry_owner_order">Retry owner order</button>
+                        </form>
+                    {% endif %}
+                    {% if order.status == 'failed' and not order.refund_request and ((order.payment_mode == 'owner_wallet' and order.payment_status == 'failed') or (order.payment_mode == 'owner_paystack' and order.payment_status == 'refund_required')) %}
+                        <form method="post" onsubmit="return confirm('Has the provider confirmed that this order was NOT delivered or accepted?');">
+                            <input type="hidden" name="form_token" value="{{ form_token }}">
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <input name="confirmation" maxlength="100" placeholder="Provider confirmation reference" required>
+                            <label><input type="checkbox" name="confirmed" value="yes" required style="display:inline;width:auto;min-width:0"> Provider confirmed no delivery</label>
+                            <button name="action" value="owner_confirm_failed_for_retry">Allow owner retry</button>
+                        </form>
+                    {% endif %}
+                    {% if order.payment_status == 'paid' and order.status in ('pending', 'processing', 'on_hold') and order.provider_ref %}
+                        <form method="post">
+                            <input type="hidden" name="form_token" value="{{ form_token }}">
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <select name="status" required aria-label="Delivery status">
+                                <option value="">Select status</option>
+                                <option value="pending">Pending</option><option value="processing">Processing</option>
+                                <option value="on_hold">On hold</option><option value="completed">Completed</option><option value="failed">Failed</option>
+                            </select>
+                            <button name="action" value="order_set_status">Record status</button>
+                        </form>
+                    {% elif order.status in ('pending', 'processing', 'on_hold') %}
+                        <div class="muted">Status changes require retained payment and a confirmed provider reference. Reconcile an uncertain submission first.</div>
+                    {% endif %}
+                    {% if order.status == 'failed' and order.payment_status in ('paid', 'refund_required') and order.payment_mode in ('bdoz', 'owner_paystack') and not order.refund_request %}
+                        <form method="post" onsubmit="return confirm('Retry only if the provider confirmed the previous delivery failed. Continue?');">
+                            <input type="hidden" name="form_token" value="{{ form_token }}">
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <input name="confirmation" maxlength="100" placeholder="Provider failure confirmation" required>
+                            <label><input type="checkbox" name="confirmed" value="yes" required style="display:inline;width:auto;min-width:0"> Provider confirmed previous delivery failed</label>
+                            <button name="action" value="order_retry_paid">Retry paid order</button>
+                        </form>
+                    {% endif %}
+                    {% if order.status == 'failed' and (order.payment_status in ('refund_required', 'refund_requested') or (order.payment_status == 'paid' and order.payment_mode in ('bdoz', 'owner_paystack'))) %}
+                        {% if order.refund_request %}
+                        <div>{{ order.refund_request.momo_network }} · {{ order.refund_request.momo_number }}</div>
+                        {% endif %}
+                        <form method="post" onsubmit="return confirm('Has this refund already been completed externally? This action does not send money.');">
+                            <input type="hidden" name="form_token" value="{{ form_token }}">
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <input type="hidden" name="confirmed" value="yes">
+                            <button name="action" value="refund_paid">Record full refund (GH₵{{ '%.2f'|format(order.charge_amount) }})</button>
+                        </form>
+                    {% elif order.refund_request %}
+                        Refund {{ order.refund_request.status }}{% if order.refund_request.refund_reference %}<div class="muted">{{ order.refund_request.refund_reference }}</div>{% endif %}
+                    {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5">No storefront orders.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

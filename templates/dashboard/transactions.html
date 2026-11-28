@@ -1,0 +1,158 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Transactions{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-6">Transactions</h1>
+<div class="glass-card rounded-2xl overflow-hidden table-scroll overflow-x-auto">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 border-b border-slate-200">
+            <tr>
+                <th class="text-left px-4 py-4 font-semibold text-slate-600">Reference</th>
+                <th class="text-left px-4 py-4 font-semibold text-slate-600">Network</th>
+                <th class="text-left px-4 py-4 font-semibold text-slate-600">Volume</th>
+                <th class="text-left px-4 py-4 font-semibold text-slate-600">Recipient</th>
+                <th class="text-left px-4 py-4 font-semibold text-slate-600">Amount</th>
+                <th class="text-left px-4 py-4 font-semibold text-slate-600">Status</th>
+                <th class="text-left px-4 py-4 font-semibold text-slate-600">Date</th>
+                <th class="text-left px-4 py-4 font-semibold text-slate-500">Elapsed</th>
+                <th class="text-left px-4 py-4 font-semibold text-slate-600">Track</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for tx in transactions %}
+            <tr class="hover:bg-slate-50" id="row-{{ tx.id }}" data-status="{{ tx.status }}" data-tx-id="{{ tx.id }}">
+                <td class="px-4 py-4 font-mono text-xs text-slate-500">
+                    {{ tx.reference }}
+                    {% if tx.retry_count and tx.retry_count > 0 %}
+                    <span class="block text-[10px] text-slate-400">retry #{{ tx.retry_count }}</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-4 font-semibold">{{ tx.network }}</td>
+                <td class="px-4 py-4">{% if tx.network == 'TOPUP' %}—{% else %}{{ tx.volume }}{% endif %}</td>
+                <td class="px-4 py-4">{{ tx.recipient }}</td>
+                <td class="px-4 py-4 font-semibold">GH₵{{ '%.2f'|format(tx.amount|float) }}</td>
+                <td class="px-4 py-4">
+                    <span id="status-{{ tx.id }}" class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                        {% if tx.status == 'completed' %}bg-green-100 text-green-600
+                        {% elif tx.status == 'failed' %}bg-red-100 text-red-600
+                        {% elif tx.status == 'refunded' %}bg-orange-100 text-orange-600
+                        {% elif tx.status == 'on_hold' %}bg-yellow-100 text-yellow-700
+                        {% elif tx.status == 'processing' %}bg-blue-100 text-blue-600
+                        {% elif tx.status == 'pending' %}bg-amber-100 text-amber-600
+                        {% elif tx.status == 'awaiting_payment' %}bg-purple-100 text-purple-600
+                        {% else %}bg-slate-100 text-slate-500{% endif %}">
+                        {% if tx.status == 'awaiting_payment' %}Awaiting Payment{% elif tx.status == 'on_hold' %}On Hold{% else %}{{ tx.status }}{% endif %}
+                    </span>
+                </td>
+                <td class="px-4 py-4 text-slate-400 text-xs" data-created-at="{{ tx.created_at.isoformat() }}">{{ tx.created_at.strftime('%d %b %Y %H:%M') }}</td>
+                <td class="px-4 py-4 text-slate-400 text-xs tabular-nums elapsed-cell" data-created-at="{{ tx.created_at.isoformat() }}">—</td>
+                <td class="px-4 py-4">
+                    {% if tx.datawax_order and tx.network != 'TOPUP' and tx.status in ('pending', 'processing', 'on_hold') %}
+                    <button onclick="checkStatus('{{ tx.id }}', '{{ tx.datawax_order }}')"
+                        class="px-2 py-1 text-[10px] font-semibold bg-blue-50 text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-100 transition-all">
+                        Check
+                    </button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9" class="px-6 py-12 text-center text-slate-400">No transactions found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function checkStatus(txId, orderRef) {
+    fetch('/orders/sync-status', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tx_id: parseInt(txId)})
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        var updated = (data.updated || []).find(function(u) { return u.id == txId; });
+        var status = updated ? updated.status : null;
+        var el = document.getElementById('status-' + txId);
+        if (!status && el) status = el.textContent.trim();
+        if (el && status) {
+            el.textContent = status;
+            if (status === 'on_hold') el.textContent = 'On Hold';
+            el.className = 'text-[10px] font-bold uppercase px-2 py-1 rounded-full ' +
+                (status === 'completed'  ? 'bg-green-100 text-green-600' :
+                 status === 'failed'     ? 'bg-red-100 text-red-600' :
+                 status === 'processing' ? 'bg-blue-100 text-blue-600' :
+                 status === 'pending'    ? 'bg-amber-100 text-amber-600' :
+                 status === 'on_hold'    ? 'bg-yellow-100 text-yellow-700' :
+                                           'bg-slate-100 text-slate-500');
+        }
+    })
+    .catch(function() {});
+}
+
+// ── Auto-poll pending/processing orders every 30s ────────────────────────────
+(function() {
+    var hasProcessing = document.querySelectorAll('[data-status="processing"],[data-status="pending"],[data-status="on_hold"]').length > 0;
+    if (!hasProcessing) return;
+
+    var pollTimer;
+
+    function pollOrders() {
+        fetch('/orders/sync-status', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({})
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (!data.updated || !data.updated.length) return;
+            var hasChange = data.updated.some(function(u) {
+                return u.new === 'completed' || u.new === 'failed';
+            });
+            if (hasChange) {
+                clearInterval(pollTimer);
+                window.location.reload();
+            }
+        })
+        .catch(function() {});
+    }
+
+    pollTimer = setInterval(pollOrders, 30000);
+
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+            clearInterval(pollTimer);
+        } else {
+            pollOrders();
+            pollTimer = setInterval(pollOrders, 30000);
+        }
+    });
+})();
+
+// ── Elapsed-time ticking on every row ──────────────────────────────────────────
+(function(){
+    function tick() {
+        var cells = document.querySelectorAll('.elapsed-cell[data-created-at]');
+        cells.forEach(function(cell){
+            var iso = cell.getAttribute('data-created-at');
+            if (!iso) return;
+            var created = new Date(iso).getTime();
+            if (isNaN(created)) return;
+            var diffSec = Math.floor((Date.now() - created) / 1000);
+            var days  = Math.floor(diffSec / 86400);
+            var hours = Math.floor((diffSec % 86400) / 3600);
+            var mins  = Math.floor((diffSec % 3600) / 60);
+            var secs  = diffSec % 60;
+            var txt;
+            if (days  > 0)            txt = days  + 'd ' + hours + 'h ago';
+            else if (hours > 0)       txt = hours + 'h ' + mins  + 'm ago';
+            else if (mins  > 0)       txt = mins  + 'm ' + secs  + 's ago';
+            else                      txt = secs  + 's ago';
+            cell.textContent = txt;
+        });
+    }
+    tick();
+    setInterval(tick, 1000);
+})();
+</script>
+{% endblock %}

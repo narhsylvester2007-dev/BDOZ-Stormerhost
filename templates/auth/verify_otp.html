@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Verify Login{% endblock %}
+{% block content %}
+<div class="min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-md">
+        <div class="text-center mb-8">
+            <img src="{{ url_for('static', filename='logo.png') }}?v=2" alt="Best Data Offer Zone" class="h-14 w-auto mx-auto mb-4">
+            <h1 class="text-2xl font-bold">Two-Factor Verification</h1>
+            <p class="text-slate-500 text-sm mt-1">Enter the 6-digit code sent to your email</p>
+        </div>
+        <div class="glass-card rounded-2xl p-8">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for cat, msg in messages %}
+            <div class="mb-4 px-4 py-3 rounded-xl text-sm font-medium {% if cat == 'error' %}flash-error{% else %}flash-success{% endif %}">{{ msg }}</div>
+            {% endfor %}
+            {% endwith %}
+            <form method="POST" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Verification Code</label>
+                    <input type="text" name="code" required maxlength="6" placeholder="000000" autofocus
+                        class="glass-input w-full px-4 py-4 rounded-xl text-center text-2xl font-bold tracking-widest transition-all">
+                </div>
+                <button type="submit" class="glass-btn ripple w-full text-white font-bold py-3 rounded-xl">
+                    Verify
+                </button>
+            </form>
+            <p class="text-center text-xs text-slate-400 mt-4">
+                <a href="{{ url_for('auth.login') }}" class="text-blue-500 hover:underline">← Back to login</a>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

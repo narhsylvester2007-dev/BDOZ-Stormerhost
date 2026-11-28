@@ -1,0 +1,11 @@
+{% set progress = {'awaiting_payment': 0, 'pending': 1, 'processing': 2, 'completed': 3}.get(order.status, -1) %}
+{% if order.payment_status in ('failed', 'refunded', 'refund_required', 'refund_requested') %}{% set progress = -1 %}{% endif %}
+<section class="delivery-progress" id="{{ delivery_progress_id|default('deliveryProgress') }}" aria-label="Delivery progress">
+    <div class="delivery-progress-head"><div><span class="delivery-kicker">Order updates</span><strong>Delivery tracker</strong></div><span class="delivery-state">{{ order.status|replace('_', ' ')|title }}</span></div>
+    <ol class="delivery-steps" {% if progress < 0 %}hidden{% endif %}>
+        {% for label in ('Order placed', 'Pending', 'Processing', 'Delivered') %}
+        <li class="{% if loop.index0 <= progress %}is-reached{% endif %}"><span class="delivery-step-dot">{{ loop.index }}</span><span>{{ label }}</span></li>
+        {% endfor %}
+    </ol>
+    <p class="delivery-progress-note" {% if progress >= 0 %}hidden{% endif %}>{{ delivery_attention_note|default('This order needs attention. Check the timeline below for its latest recorded status.') }}</p>
+</section>

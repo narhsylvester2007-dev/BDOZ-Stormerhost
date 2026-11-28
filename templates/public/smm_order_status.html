@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block title %}SMM Order — {{ order.reference }}{% endblock %}
+{% block content %}
+<div class="min-h-screen flex items-center justify-center px-4 py-12">
+  <div class="max-w-md w-full">
+    <div class="glass-card rounded-2xl p-8 text-center">
+      <img src="{{ url_for('static', filename='logo.png') }}" alt="Best Data Offer Zone" class="h-10 w-auto mx-auto mb-6">
+
+      <div class="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl
+          {% if order.status == 'completed' %}bg-green-100
+          {% elif order.status == 'failed' %}bg-red-100
+          {% elif order.status in ('processing','pending') %}bg-blue-100
+          {% else %}bg-amber-100{% endif %}">
+        {% if order.status == 'completed' %}✅
+        {% elif order.status == 'failed' %}❌
+        {% elif order.status in ('processing','pending') %}⏳
+        {% else %}💳{% endif %}
+      </div>
+
+      <h1 class="text-xl font-bold mb-1">
+        {% if order.status == 'completed' %}Order Completed!
+        {% elif order.status == 'failed' %}Order Failed
+        {% elif order.status in ('processing','pending') %}Delivering…
+        {% else %}Awaiting Payment{% endif %}
+      </h1>
+      <p class="text-slate-500 text-sm mb-6">
+        {% if order.status == 'completed' %}
+          Your {{ order.service_name }} order has been delivered.
+        {% elif order.status == 'failed' %}
+          Something went wrong. Contact support with your reference below.
+          {% if order.safe_error_message %}
+          <br><span class="text-xs text-red-400 mt-1 block">Reason: {{ order.safe_error_message }}</span>
+          {% endif %}
+        {% elif order.status in ('processing','pending') %}
+          Your order is being processed. Delivery usually starts within a few minutes.
+        {% else %}
+          Complete your payment to start the order.
+        {% endif %}
+      </p>
+
+      <div class="bg-slate-50 rounded-xl p-4 text-left text-sm space-y-2 mb-6">
+        <div class="flex justify-between">
+          <span class="text-slate-500">Service</span>
+          <span class="font-semibold">{{ order.service_name }}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-500">Quantity</span>
+          <span class="font-semibold">{{ '{:,}'.format(order.quantity) }}</span>
+        </div>
+        {% if order.link %}
+        <div class="flex justify-between">
+          <span class="text-slate-500">Link</span>
+          <span class="font-semibold text-xs truncate max-w-[180px]">{{ order.link }}</span>
+        </div>
+        {% endif %}
+        <div class="flex justify-between">
+          <span class="text-slate-500">Amount</span>
+          <span class="font-semibold">GH₵{{ '%.2f'|format(order.amount|float) }}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-500">Reference</span>
+          <span class="font-mono text-xs text-slate-600">{{ order.reference }}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-500">Status</span>
+          <span class="text-xs font-bold uppercase px-2 py-0.5 rounded-full
+              {% if order.status == 'completed' %}bg-green-100 text-green-600
+              {% elif order.status == 'failed' %}bg-red-100 text-red-600
+              {% elif order.status in ('processing','pending') %}bg-blue-100 text-blue-600
+              {% else %}bg-amber-100 text-amber-600{% endif %}" id="statusBadge">
+            {{ order.status.replace('_',' ') }}
+          </span>
+        </div>
+      </div>
+
+      {% if order.status in ('processing','pending') %}
+      <p class="text-xs text-slate-400 mb-4" id="pollMsg">Checking status automatically…</p>
+      {% endif %}
+
+      <div class="flex flex-col gap-2">
+        <a href="{{ url_for('subscriptions.smm_index') }}"
+            class="glass-btn ripple w-full text-white font-bold py-3 rounded-xl text-sm">
+          Order More Services
+        </a>
+        {% if order.status == 'failed' %}
+        <a href="https://wa.me/233273533461?text={{ ('SMM order failed: ' + order.reference + ' — ' + order.service_name) | urlencode }}"
+            target="_blank"
+            class="w-full py-3 rounded-xl text-sm font-semibold bg-green-500 hover:bg-green-600 text-white transition-all">
+          📲 Contact Support
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if order.status in ('processing','pending') %}
+<script>
+(function() {
+    var ref = '{{ order.reference }}';
+    var attempts = 0;
+    var MAX = 36; // 6 minutes at 10s intervals
+    var timer = setInterval(function() {
+        attempts++;
+        fetch('/smm/order/' + ref + '/poll')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.status === 'completed') {
+                    clearInterval(timer);
+                    location.reload();
+                } else if (data.status === 'failed') {
+                    clearInterval(timer);
+                    location.reload();
+                } else if (attempts >= MAX) {
+                    clearInterval(timer);
+                    var msg = document.getElementById('pollMsg');
+                    if (msg) msg.textContent = 'Still processing — check back later or contact support.';
+                }
+            }).catch(function() {});
+    }, 10000);
+})();
+</script>
+{% endif %}
+{% endblock %}

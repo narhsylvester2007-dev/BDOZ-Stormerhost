@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f1117">
+    <title>Track order | {{ storefront.name }}</title>
+    {% if storefront.logo_data %}<link rel="icon" type="{{ storefront.logo_mime }}" href="/storefront-assets/logo">{% endif %}
+    <style>
+        :root { color-scheme: dark; --primary: {{ storefront.primary_color or '#0ea5e9' }}; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: #0f1117; color: #f1f5f9; font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, sans-serif; }
+        header { border-bottom: 1px solid #252d3d; background: #0a0d14ed; }
+        .nav, main, footer { width: min(760px, calc(100% - 32px)); margin: 0 auto; }
+        .nav { display: flex; min-height: 68px; align-items: center; justify-content: space-between; gap: 14px; }
+        .brand { display: flex; align-items: center; gap: 11px; color: white; font-weight: 900; text-decoration: none; }
+        .mark { display: grid; width: 38px; height: 38px; place-items: center; overflow: hidden; border-radius: 12px; background: var(--primary); }
+        .mark { flex:0 0 auto; }
+        main { padding: 48px 0; }
+        .panel { padding: clamp(22px, 5vw, 36px); border: 1px solid #252d3d; border-radius: 22px; background: #181c27; box-shadow: 0 22px 65px #0004; }
+        .eyebrow { color: var(--primary); font-size: 10px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase; }
+        h1 { margin: 10px 0 8px; font-size: clamp(29px, 6vw, 40px); letter-spacing: -.05em; }
+        .sub { margin: 0 0 24px; color: #94a3b8; font-size: 13px; line-height: 1.65; }
+        label { display: block; color: #94a3b8; font-size: 10px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+        input { display: block; width: 100%; min-height: 50px; margin-top: 9px; padding: 0 15px; border: 1px solid #30394a; border-radius: 13px; background: #0f1117; color: white; font: inherit; }
+        button, .button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; margin-top: 13px; padding: 0 17px; border: 0; border-radius: 12px; background: var(--primary); color: white; cursor: pointer; font: inherit; font-size: 12px; font-weight: 900; text-decoration: none; }
+        .error { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #71333b; border-radius: 12px; background: #311a20; color: #fda4af; font-size: 13px; }
+        .order { margin-top: 24px; padding: 18px; border: 1px solid #30394a; border-radius: 16px; background: #11151e; }
+        .row { display: flex; justify-content: space-between; gap: 15px; padding: 12px 0; border-bottom: 1px solid #252d3d; font-size: 13px; }
+        .row:last-child { border-bottom: 0; }
+        .row span { color: #94a3b8; }
+        .row strong { text-align: right; overflow-wrap: anywhere; }
+        .timeline { margin: 18px 0 0; padding: 0; list-style: none; }
+        .timeline-item { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 11px; padding-bottom: 16px; }
+        .timeline-item:not(:last-child)::before { position: absolute; top: 13px; bottom: -1px; left: 6px; width: 2px; background: #364153; content: ""; }
+        .timeline-dot { z-index: 1; width: 14px; height: 14px; border: 3px solid var(--primary); border-radius: 50%; background: #181c27; }
+        .timeline-title { color: #f8fafc; font-size: 12px; font-weight: 850; text-transform: capitalize; }
+        .timeline-message, .timeline-time { display: block; margin-top: 4px; color: #94a3b8; font-size: 11px; line-height: 1.5; }
+        .timeline-time { color: #64748b; font-size: 10px; }
+        a.back { display: inline-flex; margin-top: 20px; color: var(--primary); font-size: 12px; font-weight: 850; text-decoration: none; }
+        footer { padding-bottom: 25px; color: #586579; font-size: 11px; text-align: center; }
+        {% include 'public/storefront_theme_overrides.html' %}
+        {% include 'public/_storefront_delivery_style.html' %}
+    </style>
+    {% include 'public/rounded_rectangles.html' %}
+</head>
+<body data-shop-style="{{ storefront.theme_style or 'dark' }}">
+<header><div class="nav"><a class="brand" href="/"><span class="mark">{% if storefront.logo_data %}<img class="brand-image" src="/storefront-assets/logo" alt="">{% else %}{{ storefront.name[:1]|upper }}{% endif %}</span>{{ storefront.name }}</a><a href="/" class="back">Shop home</a></div></header>
+<main>
+    <section class="panel">
+        <span class="eyebrow">Order support</span>
+        <h1>Track your order</h1>
+        <p class="sub">Enter the reference you received at checkout to see the latest payment and delivery status.</p>
+        <form method="get" action="/orders/lookup">
+            <label for="reference">Order reference</label>
+            <input id="reference" name="ref" value="{{ reference }}" required autocomplete="off" spellcheck="false" placeholder="e.g. SFO123ABC">
+            <button type="submit">Find my order</button>
+        </form>
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+        {% if order %}
+        <article class="order">
+            {% include 'public/_storefront_delivery_progress.html' %}
+            <div class="row"><span>Reference</span><strong>{{ order.reference }}</strong></div>
+            <div class="row"><span>Bundle</span><strong>{{ order.network }} · {{ order.volume }}</strong></div>
+            <div class="row"><span>Recipient</span><strong>{{ order.recipient }}</strong></div>
+            <div class="row"><span>Order status</span><strong>{{ order.status|replace('_', ' ')|title }}</strong></div>
+            <div class="row"><span>Payment</span><strong>{{ order.payment_status|replace('_', ' ')|title }}</strong></div>
+            <h2>Delivery timeline</h2>
+            <ol class="timeline">
+                <li class="timeline-item"><span class="timeline-dot"></span><span><strong class="timeline-title">Order placed</strong><small class="timeline-message">Your order was received by {{ storefront.name }}.</small><time class="timeline-time">{{ order.created_at.strftime('%d %b %Y %H:%M') }}</time></span></li>
+                {% for event in delivery_events %}
+                <li class="timeline-item"><span class="timeline-dot"></span><span><strong class="timeline-title">{{ event.status|replace('_', ' ') }}</strong><small class="timeline-message">{{ event.message }}</small><time class="timeline-time" datetime="{{ event.created_at.isoformat() }}">{{ event.created_at.strftime('%d %b %Y %H:%M') }}</time></span></li>
+                {% endfor %}
+            </ol>
+            <a class="button" href="/orders/{{ order.reference }}">View order details</a>
+        </article>
+        {% endif %}
+        <a class="back" href="/">← Back to {{ storefront.name }}</a>
+    </section>
+</main>
+<footer>{{ storefront.name }}</footer>
+</body>
+</html>

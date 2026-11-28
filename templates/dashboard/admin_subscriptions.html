@@ -1,0 +1,180 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Subscription Services{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-2">Subscription Services</h1>
+<p class="text-slate-500 text-sm mb-6">
+    Configure YoyoMedia service IDs and GHS prices for each subscription.
+    Get service IDs from your
+    <a href="https://yoyomedia.in/api" target="_blank" class="text-blue-500 hover:underline">YoyoMedia API panel</a>.
+</p>
+
+<div class="max-w-2xl">
+    <form method="POST" class="space-y-4">
+
+        <!-- Exchange rate -->
+        <div class="glass-card rounded-2xl p-5 flex items-center gap-4">
+            <div class="flex-1">
+                <label class="block text-sm font-semibold text-slate-700 mb-1">USD → GHS Exchange Rate</label>
+                <p class="text-xs text-slate-400">Used to calculate cost price from YoyoMedia's USD rate.</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="text-sm text-slate-500">$1 =</span>
+                <input type="number" name="usd_to_ghs" value="{{ usd_to_ghs }}"
+                    step="0.01" min="1" class="w-24 px-3 py-2 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                <span class="text-sm text-slate-500">GH₵</span>
+            </div>
+        </div>
+
+        {% for svc in services %}
+        {% set cost = cost_map.get(svc.slug, 0) %}
+        {% set margin = svc.price_ghs - cost if svc.price_ghs > 0 and cost > 0 else none %}
+        <div class="glass-card rounded-2xl p-5">
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold text-white shrink-0"
+                     style="background: {{ svc.icon_bg }};">
+                    {{ svc.name[0] }}
+                </div>
+                <div class="flex-1">
+                    <p class="font-bold text-slate-800">{{ svc.name }}</p>
+                    <p class="text-xs text-slate-400">{{ svc.tagline }}</p>
+                </div>
+                {% if svc.configured %}
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-600">Active</span>
+                {% else %}
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-400">Not configured</span>
+                {% endif %}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">YoyoMedia Service ID</label>
+                    <input type="text" name="service_id_{{ svc.slug }}"
+                        value="{{ svc.service_id }}"
+                        placeholder="e.g. 1234"
+                        class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">
+                        Selling Price (GH₵)
+                        {% if cost > 0 %}
+                        <span class="text-slate-400 font-normal">· Cost: GH₵{{ '%.2f'|format(cost) }}</span>
+                        {% endif %}
+                    </label>
+                    <input type="number" name="price_{{ svc.slug }}"
+                        value="{{ svc.price_ghs if svc.price_ghs > 0 else '' }}"
+                        step="0.01" min="0" placeholder="0.00"
+                        class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Quantity</label>
+                    <input type="number" name="quantity_{{ svc.slug }}"
+                        value="{{ svc.quantity }}"
+                        min="1" placeholder="1"
+                        class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+            </div>
+
+            <!-- Cost / margin summary -->
+            {% if cost > 0 and svc.price_ghs > 0 %}
+            <div class="flex items-center gap-4 text-xs px-1">
+                <span class="text-slate-500">Cost: <strong class="text-slate-700">GH₵{{ '%.2f'|format(cost) }}</strong></span>
+                <span class="text-slate-500">Selling: <strong class="text-slate-700">GH₵{{ '%.2f'|format(svc.price_ghs) }}</strong></span>
+                {% if margin is not none %}
+                <span class="{% if margin > 0 %}text-green-600{% else %}text-red-500{% endif %} font-bold">
+                    {% if margin > 0 %}+{% endif %}GH₵{{ '%.2f'|format(margin) }} margin
+                    {% if cost > 0 %}({{ ((margin / cost) * 100) | round(1) }}%){% endif %}
+                </span>
+                {% endif %}
+            </div>
+            {% elif svc.service_id and cost == 0 %}
+            <p class="text-xs text-amber-600 px-1">⚠️ Cost not found — check the service ID matches a YoyoMedia service below.</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <button type="submit"
+            onclick="setButtonLoading(this)"
+            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all">
+            Save Subscription Services
+        </button>
+    </form>
+
+    {% if yoyo_services %}
+    <div class="mt-8">
+        <h2 class="font-bold text-slate-700 mb-3">Available YoyoMedia Services</h2>
+        <p class="text-xs text-slate-400 mb-3">Click an ID to copy it. Filter by name to find the right service.</p>
+        <input type="text" id="serviceSearch" placeholder="Search services…"
+            class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500 mb-3">
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden overflow-x-auto max-h-96 overflow-y-auto">
+            <table class="w-full text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 sticky top-0">
+                    <tr>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">ID</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Name</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Category</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Rate (USD)</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Cost (GH₵)</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Min/Max</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100" id="serviceTable">
+                    {% for s in yoyo_services %}
+                    {% set rate = s.rate | float %}
+                    {% set cost_ghs = (rate * usd_to_ghs) | round(2) %}
+                    <tr class="hover:bg-slate-50 service-row" data-name="{{ s.name | lower }}">
+                        <td class="px-3 py-2 font-mono font-bold text-blue-600">
+                            <button onclick="copyId('{{ s.services or s.service or s.id }}', this)"
+                                class="hover:underline" title="Click to copy">
+                                {{ s.services or s.service or s.id }}
+                            </button>
+                        </td>
+                        <td class="px-3 py-2 text-slate-700">{{ s.name }}</td>
+                        <td class="px-3 py-2 text-slate-400">{{ s.Category or s.category or '—' }}</td>
+                        <td class="px-3 py-2">${{ rate }}</td>
+                        <td class="px-3 py-2 font-semibold text-slate-700">GH₵{{ '%.2f'|format(cost_ghs) }}</td>
+                        <td class="px-3 py-2 text-slate-400">{{ s.min }} / {{ s.max }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="mt-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-700">
+        ⚠️ Could not load YoyoMedia services. Make sure <code class="font-mono bg-white px-1 rounded">YOYOMEDIA_API_KEY</code> is set in your environment.
+    </div>
+    {% endif %}
+
+    <div class="mt-4 flex gap-3">
+        <a href="{{ url_for('subscriptions.admin_subscription_orders') }}"
+            class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition-all">
+            View All Orders →
+        </a>
+        <a href="{{ url_for('subscriptions.index') }}" target="_blank"
+            class="px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm font-semibold rounded-xl transition-all">
+            Preview Subscriptions Page →
+        </a>
+    </div>
+</div>
+
+<script>
+document.getElementById('serviceSearch').addEventListener('input', function() {
+    var q = this.value.toLowerCase();
+    document.querySelectorAll('.service-row').forEach(function(row) {
+        row.style.display = row.dataset.name.includes(q) ? '' : 'none';
+    });
+});
+
+function copyId(id, btn) {
+    navigator.clipboard.writeText(id).then(function() {
+        var orig = btn.textContent;
+        btn.textContent = '✓ Copied';
+        btn.classList.add('text-green-600');
+        setTimeout(function() {
+            btn.textContent = orig;
+            btn.classList.remove('text-green-600');
+        }, 1500);
+    });
+}
+</script>
+{% endblock %}

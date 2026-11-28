@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Terms of Service — Best Data Offer Zone{% endblock %}
+{% block content %}
+<div class="min-h-screen py-12 px-4">
+    <div class="max-w-3xl mx-auto">
+        <div class="text-center mb-10">
+            <img src="{{ url_for('static', filename='logo.png') }}?v=2" alt="Best Data Offer Zone" class="h-12 w-auto mx-auto mb-4">
+            <h1 class="text-3xl font-bold text-slate-900">Terms of Service</h1>
+            <p class="text-slate-500 text-sm mt-2">Last updated: April 2026</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-8 space-y-6 text-slate-700 text-sm leading-relaxed">
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">1. Acceptance of Terms</h2>
+                <p>By accessing or using Best Data Offer Zone ("the Platform"), you agree to be bound by these Terms of Service. If you do not agree, please do not use the Platform.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">2. Services</h2>
+                <p>Best Data Offer Zone provides a platform for buying and reselling mobile data bundles in Ghana. We act as an intermediary between data providers and end users. Service availability depends on third-party providers and is not guaranteed at all times.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">3. Account Registration</h2>
+                <p>You must provide accurate information when creating an account. Accounts require admin approval before activation. You are responsible for maintaining the security of your account credentials. We reserve the right to suspend or terminate accounts that violate these terms.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">4. Payments & Wallet</h2>
+                <p>All payments are processed via Paystack. Wallet top-ups are non-refundable once credited. We are not responsible for failed transactions caused by incorrect recipient numbers provided by users. In the event of a provider failure, we will make reasonable efforts to refund affected orders.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">5. Withdrawals</h2>
+                <p>Withdrawal requests are subject to admin approval and are processed within 24–48 hours. Minimum withdrawal amount is GH₵20.00. We reserve the right to delay or reject withdrawals if fraud is suspected.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">6. Agent & Subagent Programme</h2>
+                <p>Agents and subagents earn commissions based on the price difference between their buying and selling prices. Commission rates are set by the platform and may change with notice. Referral bonuses are credited automatically and are subject to review.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">7. Prohibited Activities</h2>
+                <p>You may not use the Platform to: engage in fraud or money laundering, resell services at prices that harm the platform, create multiple accounts to abuse referral bonuses, or attempt to hack or disrupt the Platform.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">8. Limitation of Liability</h2>
+                <p>Best Data Offer Zone is not liable for losses caused by third-party provider failures, network outages, or incorrect information provided by users. Our maximum liability is limited to the amount of the affected transaction.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">9. Changes to Terms</h2>
+                <p>We may update these terms at any time. Continued use of the Platform after changes constitutes acceptance of the new terms.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">10. Contact</h2>
+                <p>For questions about these terms, contact us at <a href="mailto:bestdataofferzone@gmail.com" class="text-blue-600 hover:underline">bestdataofferzone@gmail.com</a>.</p>
+            </section>
+        </div>
+
+        <div class="text-center mt-8">
+            <a href="{{ url_for('public.privacy') }}" class="text-blue-600 hover:underline text-sm mr-4">Privacy Policy</a>
+            <a href="{{ url_for('auth.login') }}" class="text-slate-500 hover:text-slate-700 text-sm">← Back to Login</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,225 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Broadcast SMS{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-2">Broadcast SMS</h1>
+<p class="text-slate-500 text-sm mb-6">Send an SMS to agents, subagents, or data-order numbers. Make sure recipients have agreed to receive your message.</p>
+
+<div class="max-w-2xl">
+    {% if not queue_available|default(false) %}
+    <p role="alert" class="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-xl">SMS broadcasts cannot be sent until the SMS broadcast queue tables are created on the database repair page.</p>
+    {% endif %}
+    <p class="mb-4 text-xs text-slate-500">Broadcasts are queued and processed by the scheduled poll. Older broadcasts were not tracked; check the provider before resending them.</p>
+    <a href="{{ url_for('dashboard.admin_export_data_customer_contacts') }}" class="inline-flex mb-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl">Download data customer contacts (.xlsx)</a>
+    <p class="mb-4 text-xs text-slate-500">The download uses the Data customers audience below. Only mobile numbers are filled; other sample columns are blank. Additional numbers entered here are not included.</p>
+    <!-- Recipient counts -->
+    <div class="grid grid-cols-3 gap-4 mb-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+            <p class="text-2xl font-bold text-blue-600">{{ agent_count }}</p>
+            <p class="text-xs text-slate-400 mt-1 uppercase tracking-wide">Agents</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+            <p class="text-2xl font-bold text-purple-600">{{ subagent_count }}</p>
+            <p class="text-xs text-slate-400 mt-1 uppercase tracking-wide">Subagents</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+            <p class="text-2xl font-bold text-slate-800">{{ agent_count + subagent_count }}</p>
+            <p class="text-xs text-slate-400 mt-1 uppercase tracking-wide">Total</p>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-6">
+        <form method="POST" action="{{ url_for('dashboard.admin_broadcast_sms') }}" id="broadcastSmsForm" class="space-y-5">
+
+            <!-- Target -->
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Send To</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label class="flex items-center space-x-2 p-3 border-2 border-slate-100 rounded-xl cursor-pointer hover:border-blue-300 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="target" value="all" {% if selected_target|default('all') == 'all' %}checked{% endif %} class="accent-blue-600">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-700">Everyone</p>
+                            <p class="text-xs text-slate-400">{{ agent_count + subagent_count }} users</p>
+                        </div>
+                    </label>
+                    <label class="flex items-center space-x-2 p-3 border-2 border-slate-100 rounded-xl cursor-pointer hover:border-blue-300 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="target" value="agent" {% if selected_target|default('all') == 'agent' %}checked{% endif %} class="accent-blue-600">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-700">Agents only</p>
+                            <p class="text-xs text-slate-400">{{ agent_count }} users</p>
+                        </div>
+                    </label>
+                    <label class="flex items-center space-x-2 p-3 border-2 border-slate-100 rounded-xl cursor-pointer hover:border-blue-300 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="target" value="subagent" {% if selected_target|default('all') == 'subagent' %}checked{% endif %} class="accent-blue-600">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-700">Subagents only</p>
+                            <p class="text-xs text-slate-400">{{ subagent_count }} users</p>
+                        </div>
+                    </label>
+                    <label class="flex items-center space-x-2 p-3 border-2 border-slate-100 rounded-xl cursor-pointer hover:border-blue-300 transition-all has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="target" value="data_customers" {% if selected_target|default('all') == 'data_customers' %}checked{% endif %} class="accent-blue-600">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-700">Data customers</p>
+                            <p class="text-xs text-slate-400">Main site and storefront orders</p>
+                        </div>
+                    </label>
+                </div>
+                <p class="text-xs text-slate-500 mt-2">Data customers includes data recipients and recorded MoMo payers, including unpaid and failed orders. Older payer numbers and non-MTN payers may not have been recorded. Preview before sending; the audience is recalculated when you send.</p>
+            </div>
+
+            <!-- Message -->
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Message</label>
+                <textarea name="message" rows="6" required
+                    placeholder="Write your SMS message here. Line breaks are preserved."
+                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none">{{ preview_message|default('') }}</textarea>
+                <p class="text-xs text-slate-400 mt-1">Data-customer broadcasts exclude invalid Ghanaian numbers.</p>
+            </div>
+
+            <!-- Provider -->
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">SMS Provider</label>
+                <select name="provider" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                    <option value="arkesel" {% if selected_provider == 'arkesel' %}selected{% endif %}>Arkesel</option>
+                    <option value="wigal" {% if selected_provider == 'wigal' %}selected{% endif %}>Wigal</option>
+                    <option value="mnotify" {% if selected_provider == 'mnotify' %}selected{% endif %}>MNotify</option>
+                </select>
+                <p class="text-xs text-slate-400 mt-1">Select the SMS provider to use for this broadcast.</p>
+            </div>
+
+            <!-- Additional Numbers -->
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Additional Numbers <span class="font-normal text-slate-400">(optional)</span></label>
+                <textarea name="extra_numbers" rows="3"
+                    placeholder="Paste extra phone numbers here, separated by commas or new lines.&#10;Example: 0241234567, 0549876543, 0271112222"
+                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none">{{ (extra_numbers|default([]))|join('\n') }}</textarea>
+                <p class="text-xs text-slate-400 mt-1">These numbers will receive the SMS in addition to the selected target group.</p>
+            </div>
+
+            <button type="button" onclick="confirmBroadcastSms()" {% if not queue_available|default(false) %}disabled{% endif %}
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all flex items-center justify-center space-x-2">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Queue Broadcast SMS</span>
+            </button>
+            <button type="button" onclick="confirmDryRunSms()"
+                class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl transition-all flex items-center justify-center space-x-2 mt-3">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+                <span>Preview Recipients</span>
+            </button>
+        </form>
+
+    {% if preview_users %}
+    <div class="mt-6 bg-white rounded-2xl border border-slate-200 p-6">
+        <h3 class="text-sm font-semibold text-slate-700 mb-2">
+            {% if dry_run %}Dry-run preview{% else %}Broadcast started{% endif %}
+        </h3>
+        <p class="text-xs text-slate-500 mb-3">
+            Target: <strong>{{ preview_target }}</strong><br>
+            Total recipients: <strong>{{ preview_total|default(preview_users|length) }}</strong>
+            {% if extra_numbers and preview_target != 'data_customers' %}
+            <br>Additional numbers: <strong>{{ extra_numbers|length }}</strong>
+            {% endif %}
+        </p>
+        {% if invalid_count|default(0) %}
+        <p class="text-xs text-red-600 mb-2">{{ invalid_count }} invalid historical phone number(s) were skipped.</p>
+        {% endif %}
+        {% if preview_target == 'data_customers' and preview_total > preview_users|length %}
+        <p class="text-xs text-slate-500 mb-2">Showing the first {{ preview_users|length }} unique numbers.</p>
+        {% endif %}
+        {% if extra_numbers and preview_target != 'data_customers' %}
+        <p class="text-xs text-slate-500 mb-2">Extra numbers:</p>
+        <div class="flex flex-wrap gap-2 mb-3">
+            {% for num in extra_numbers %}
+            <span class="text-xs bg-slate-100 text-slate-700 px-2 py-1 rounded-lg">{{ num }}</span>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm border border-slate-200 rounded-xl overflow-hidden">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">#</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Username</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Phone</th>
+                        <th class="text-left px-3 py-2 font-semibold text-slate-600">Role</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for u in preview_users %}
+                    <tr>
+                        <td class="px-3 py-2 text-slate-500 text-xs">{{ loop.index }}</td>
+                        <td class="px-3 py-2 text-slate-700 text-xs">{{ u.username }}</td>
+                        <td class="px-3 py-2 text-slate-700 text-xs">{{ u.phone }}</td>
+                        <td class="px-3 py-2 text-xs capitalize">{{ u.role }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if sms_broadcast_result %}
+    <div class="mt-6 bg-white rounded-2xl border border-slate-200 p-6">
+        <h3 class="text-sm font-semibold text-slate-700 mb-2">Latest SMS broadcast #{{ sms_broadcast_result.id }}</h3>
+        <p class="text-xs text-slate-500 mb-1">
+            Target: <strong>{{ sms_broadcast_result.target }}</strong><br>
+            Provider: <strong>{{ sms_broadcast_result.provider }}</strong><br>
+            Recipients: <strong>{{ sms_broadcast_result.total }}</strong>
+        </p>
+        <p class="text-sm text-slate-700">
+            Accepted by provider: <strong class="text-green-600">{{ sms_broadcast_result.sent }}</strong> |
+            Pending: <strong>{{ sms_broadcast_result.pending }}</strong> |
+            Sending: <strong>{{ sms_broadcast_result.sending }}</strong> |
+            Unconfirmed: <strong class="text-red-600">{{ sms_broadcast_result.unknown }}</strong>
+        </p>
+        <p class="text-xs text-slate-500 mt-2">Refresh this page to update progress. Unconfirmed messages are not retried automatically; check the provider before resending. Acceptance does not guarantee delivery.</p>
+        {% if sms_broadcast_result.unknown_phones %}
+        <details class="mt-2 text-xs text-slate-700">
+            <summary class="cursor-pointer">Unconfirmed numbers</summary>
+            <p class="mt-2 break-words">{{ sms_broadcast_result.unknown_phones|join(', ') }}</p>
+        </details>
+        {% endif %}
+    </div>
+    {% endif %}
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function confirmBroadcastSms() {
+    const message = document.querySelector('[name="message"]').value.trim();
+    if (!message) {
+        alert('Please fill in the message.');
+        return;
+    }
+    const target = document.querySelector('[name="target"]:checked').value;
+    const label  = target === 'agent' ? 'all agents' : target === 'subagent' ? 'all subagents' : target === 'data_customers' ? 'data customer numbers, including unpaid and failed orders' : 'everyone';
+    if (!confirm(`Queue SMS to ${label}? The scheduled poll will send it in batches.`)) return;
+
+    const btn = document.querySelector('#broadcastSmsForm button[type="button"]');
+    btn.disabled = true;
+    btn.innerHTML = '<div class="inline-block w-4 h-4 border-2 border-white/60 border-t-white rounded-full animate-spin mr-2"></div> Queuing…';
+
+    document.getElementById('broadcastSmsForm').submit();
+}
+
+function confirmDryRunSms() {
+    const message = document.querySelector('[name="message"]').value.trim();
+    if (!message) {
+        alert('Please fill in the message to preview recipients.');
+        return;
+    }
+    const target = document.querySelector('[name="target"]:checked').value;
+    const label  = target === 'agent' ? 'all agents' : target === 'subagent' ? 'all subagents' : target === 'data_customers' ? 'data customer numbers' : 'everyone';
+    if (!confirm(`Preview recipients for SMS to ${label}? No SMS will be sent.`)) return;
+
+    const form = document.getElementById('broadcastSmsForm');
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'dry_run';
+    input.value = '1';
+    form.appendChild(input);
+    form.submit();
+}
+</script>
+{% endblock %}

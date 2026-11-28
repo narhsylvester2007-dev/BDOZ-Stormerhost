@@ -1,0 +1,45 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Bundle Status{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-2">Bundle Status</h1>
+<p class="text-slate-500 text-sm mb-6">Disable an entire network to mark it as out of stock. Agents, subagents, and purchase links will see it greyed out.</p>
+
+<div class="max-w-lg space-y-4">
+    {% for net, label, color in [('MTN', 'MTN', 'yellow'), ('AT', 'AirtelTigo', 'red'), ('TEL', 'Telecel', 'purple')] %}
+    {% set disabled = disabled_networks[net] %}
+    <div class="bg-white border-2 rounded-2xl p-5 flex items-center justify-between transition-all
+        {% if disabled %}border-red-200 bg-red-50{% else %}border-green-200 bg-green-50{% endif %}">
+        <div class="flex items-center space-x-4">
+            <span class="w-12 h-12 rounded-xl flex items-center justify-center text-sm font-bold text-white
+                {% if net == 'MTN' %}bg-yellow-500
+                {% elif net == 'AT' %}bg-red-500
+                {% else %}bg-purple-500{% endif %}">
+                {{ net }}
+            </span>
+            <div>
+                <p class="font-bold text-slate-800">{{ label }}</p>
+                <p class="text-xs mt-0.5 font-semibold
+                    {% if disabled %}text-red-500{% else %}text-green-600{% endif %}">
+                    {% if disabled %}🔴 Out of Stock — orders blocked{% else %}🟢 Available — orders allowed{% endif %}
+                </p>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('dashboard.admin_bundle_status_toggle') }}">
+            <input type="hidden" name="network" value="{{ net }}">
+            <input type="hidden" name="disabled" value="{{ '0' if disabled else '1' }}">
+            <button type="submit" onclick="setButtonLoading(this)"
+                class="px-5 py-2.5 rounded-xl text-sm font-bold transition-all
+                {% if disabled %}bg-green-600 hover:bg-green-700 text-white{% else %}bg-red-600 hover:bg-red-700 text-white{% endif %}">
+                {% if disabled %}Enable{% else %}Disable{% endif %}
+            </button>
+        </form>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="mt-6 max-w-lg p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-500 space-y-1">
+    <p>⚡ Changes take effect immediately for all new orders.</p>
+    <p>🛒 Disabled networks appear greyed out with "Out of Stock" on the buy page and dashboard.</p>
+    <p>🔒 Any order attempt on a disabled network is blocked at the server level.</p>
+</div>
+{% endblock %}

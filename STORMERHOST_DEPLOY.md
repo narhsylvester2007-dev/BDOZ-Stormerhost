@@ -1,0 +1,223 @@
+# Deploy Best Data Offer Zone on StormerHost (cPanel)
+
+StormerHost uses **cPanel + Setup Python App** (Phusion Passenger).  
+Your original app used PostgreSQL; StormerHost shared hosting provides **MySQL**.  
+A MySQL dump is already prepared (`bdoz_mysql_dump.sql`).
+
+---
+
+## 1. Prepare your domain / subdomain
+
+1. Log in to **cPanel**.
+2. Go to **Domains** → create an **Addon Domain** or **Subdomain**  
+   (e.g. `bestdataofferzone.shop` or `app.yourdomain.com`).
+3. Note the **document root** (usually `public_html` or `public_html/subdomain`).
+
+---
+
+## 2. Create a MySQL database
+
+1. cPanel → **MySQL® Databases**.
+2. Create a new database, e.g. `username_bdoz`.
+3. Create a MySQL user and give it **ALL PRIVILEGES** on that database.
+4. Note the full names:
+   - Database: `username_bdoz`
+   - User: `username_bdozuser`
+   - Password: (the one you set)
+   - Host: `localhost`
+
+5. Open **phpMyAdmin** → select the database → **Import** → upload `bdoz_mysql_dump.sql` → Go.
+
+---
+
+## 3. Create the Python application
+
+1. cPanel → **Software** → **Setup Python App**.
+2. Click **Create Application**.
+3. Fill in:
+   - **Python version**: 3.11 or 3.10 (recommended)
+   - **Application root**: `bdoz` (or any folder name; this is **outside** public_html is fine, e.g. `bdoz`)
+   - **Application URL**: select your domain/subdomain
+   - **Application startup file**: `passenger_wsgi.py`
+   - **Application entry point**: `application`
+4. Click **Create**.
+
+cPanel will create a virtualenv and show you the activation command (copy it).
+
+---
+
+## 4. Upload the project files
+
+1. Open **File Manager**.
+2. Go to the **Application root** folder you chose (e.g. `/home/username/bdoz`).
+3. Upload the project ZIP (or upload files via FTP/SFTP).
+4. Extract so that these are **directly** in the app root:
+   ```
+   passenger_wsgi.py
+   run.py
+   requirements.txt   (or requirements-stormerhost.txt)
+   app/
+   templates/
+   static/
+   .env
+   ```
+5. **Do not** put the whole nested folder `Best-Data-Offer-Zone-1-...` as an extra level — the files must sit in the application root.
+
+---
+
+## 5. Create the `.env` file
+
+In the application root create a file named `.env` with content similar to the one below  
+(replace the database values with the ones from step 2):
+
+```env
+SECRET_KEY=change-this-to-a-long-random-string
+DATABASE_URL=mysql+pymysql://username_bdozuser:YOUR_DB_PASSWORD@localhost/username_bdoz
+
+# Copy the rest of your keys from the provided .env
+AI_CHAT_TIMEOUT_HOURS=4
+AI_PROVIDER=groq
+# ... all other keys (Paystack, ElsBee, Mail, etc.)
+```
+
+Important:
+- Use the `mysql+pymysql://` scheme (not `postgresql://`).
+- Never commit the real `.env` to a public repo.
+
+### Storefront audit Unicode repair
+
+The application uses `utf8mb4` for PyMySQL connections and creates the
+`storefront_audit_events.details` column with `utf8mb4` for new tables.
+Existing databases must be upgraded separately. Back up the database, deploy
+`app/__init__.py`, `app/models.py`, `app/routes/dashboard.py`, and
+`templates/dashboard/order_retry_migration.html`, then restart the app. Open
+`/admin/repair-order-retry-columns`, authenticate as an active administrator,
+confirm the backup, and select **Repair storefront audit text encoding**.
+The page checks the column definition before changing it and verifies its
+encoding after the change. The database user needs `ALTER` permission.
+
+Alternatively, in phpMyAdmin select the BDOZ database and inspect the column:
+
+```sql
+SHOW FULL COLUMNS FROM storefront_audit_events LIKE 'details';
+```
+
+If it is the standard nullable `VARCHAR(500)` column, run:
+
+```sql
+ALTER TABLE storefront_audit_events
+  MODIFY COLUMN details VARCHAR(500)
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL;
+```
+
+This alters only that column, not the whole database. The operation may lock
+the table while it runs; verify the result and retry saving the price. If the
+column definition is different, ask the host to preserve its attributes while
+converting it. Other existing text columns are not automatically converted.
+MySQL DDL may commit independently, so check the status again after any error.
+
+---
+
+## 6. Install dependencies
+
+1. Go back to **Setup Python App** → find your app → click the **Edit** (pencil) icon.
+2. In the configuration page click **Run Pip Install** and point it to `requirements-stormerhost.txt`  
+   **OR** open Terminal / SSH and run:
+
+```bash
+source ~/virtualenv/bdoz/3.11/bin/activate   # use the path cPanel showed you
+cd ~/bdoz
+pip install -r requirements-stormerhost.txt
+```
+
+---
+
+## 7. Fix passenger_wsgi.py (if needed)
+
+Open `passenger_wsgi.py` and make sure it looks like this:
+
+```python
+import sys
+import os
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+from dotenv import load_dotenv
+load_dotenv(os.path.join(os.path.dirname(__file__), '.env'))
+
+from run import app as application
+```
+
+(The `run.py` already exposes `app = create_app()`.)
+
+---
+
+## 8. Restart the application
+
+In **Setup Python App** click **Restart**.
+
+You can also force a restart with:
+
+```bash
+mkdir -p ~/bdoz/tmp
+touch ~/bdoz/tmp/restart.txt
+```
+
+---
+
+## 9. Point the domain document root (if required)
+
+Some cPanel setups put the Python app root separate from the web root.  
+If the site does not load:
+
+- Either set the **Application URL** to the domain root, **or**
+- Put a simple `.htaccess` in `public_html` that proxies to the Passenger app (cPanel usually handles this automatically when you select the domain in Setup Python App).
+
+---
+
+## 10. Post-deploy checklist
+
+- [ ] Visit `https://yourdomain.com` — landing page loads
+- [ ] Visit `/login` — login form works
+- [ ] Admin login works (use credentials from the imported database)
+- [ ] Test a small Paystack payment in live mode (or switch keys to test first)
+- [ ] Check that SMS / webhook endpoints are reachable
+- [ ] Set up a **Cron Job** (optional but recommended) if background polling is unreliable on shared hosting:
+
+  ```
+  */2 * * * * curl -s https://yourdomain.com/api/internal/poll >/dev/null 2>&1
+  ```
+  (You may need to add a protected poll endpoint; the app already has an in-process poller.)
+
+---
+
+## Common issues
+
+| Problem | Fix |
+|---------|-----|
+| 500 error / Passenger error | Check `~/logs/` or the Passenger log shown in Setup Python App |
+| `ModuleNotFoundError` | Activate venv and `pip install -r requirements-stormerhost.txt` again |
+| Database connection refused | Confirm `DATABASE_URL` uses `mysql+pymysql://` and correct credentials |
+| Static files 404 | Ensure `static/` folder is next to `run.py` and Flask can find it |
+| Background poll stops | Shared hosting may kill long-lived threads; use a cron job as fallback |
+
+---
+
+## Security notes
+
+- Change `SECRET_KEY` to a long random value.
+- Keep `.env` outside any public web directory if possible.
+- Rotate any API keys that were previously exposed.
+- Enable SSL (Let’s Encrypt) from cPanel → SSL/TLS.
+
+---
+
+## Files you need to upload
+
+- Entire project (without the `android/` folder is fine for web)
+- `passenger_wsgi.py` (included)
+- `requirements-stormerhost.txt` (MySQL-ready)
+- Your real `.env`
+- `bdoz_mysql_dump.sql` (import via phpMyAdmin)
+
+Good luck!

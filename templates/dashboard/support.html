@@ -1,0 +1,53 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Support{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-6">Support</h1>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <!-- New Ticket Form -->
+    <div class="glass-card rounded-2xl p-6">
+        <h2 class="font-bold mb-4">Submit a Ticket</h2>
+        <form method="POST" action="{{ url_for('support.new_ticket') }}" class="space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Subject</label>
+                <input type="text" name="subject" required placeholder="e.g. Order not delivered"
+                    class="glass-input w-full px-4 py-3 rounded-xl transition-all">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Message</label>
+                <textarea name="message" rows="4" required placeholder="Describe your issue..."
+                    class="glass-input w-full px-4 py-3 rounded-xl transition-all resize-none"></textarea>
+            </div>
+            <button type="submit" onclick="setButtonLoading(this)" class="glass-btn ripple w-full text-white font-bold py-3 rounded-xl">
+                Submit Ticket
+            </button>
+        </form>
+    </div>
+
+    <!-- Ticket History -->
+    <div class="glass-card rounded-2xl p-6">
+        <h2 class="font-bold mb-4">My Tickets</h2>
+        {% if tickets %}
+        <div class="space-y-3">
+            {% for t in tickets %}
+            <a href="{{ url_for('support.view_ticket', ticket_id=t.id) }}"
+                class="block p-4 bg-slate-50 rounded-xl border border-slate-100 hover:border-blue-200 transition-all">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="font-semibold text-sm text-slate-800 truncate">{{ t.subject }}</span>
+                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ml-2 shrink-0
+                        {% if t.status == 'resolved' %}bg-green-100 text-green-600
+                        {% elif t.status == 'in_progress' %}bg-blue-100 text-blue-600
+                        {% else %}bg-amber-100 text-amber-600{% endif %}">
+                        {{ t.status.replace('_',' ') }}
+                    </span>
+                </div>
+                <p class="text-xs text-slate-400">{{ t.replies.count() }} message{{ 's' if t.replies.count() != 1 }} · {{ t.updated_at.strftime('%d %b %Y %H:%M') }}</p>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-slate-400 text-sm text-center py-8">No tickets yet</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

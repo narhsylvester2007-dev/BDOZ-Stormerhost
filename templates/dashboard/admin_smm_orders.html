@@ -1,0 +1,71 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}SMM Orders{% endblock %}
+{% block page_content %}
+<div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold">SMM Orders</h1>
+    <a href="{{ url_for('subscriptions.admin_smm') }}"
+        class="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700">
+        ⚙️ Manage Services
+    </a>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden overflow-x-auto">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 border-b border-slate-200">
+            <tr>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Reference</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Service</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Qty</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Link</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Customer</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Amount</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Status</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">YoYo ID / Error</th>
+                <th class="text-left px-4 py-3 font-semibold text-slate-600">Date</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for order in orders %}
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-mono text-xs text-slate-400">{{ order.reference }}</td>
+                <td class="px-4 py-3 font-semibold text-slate-700 max-w-[160px] truncate">{{ order.service_name }}</td>
+                <td class="px-4 py-3 text-slate-600">{{ '{:,}'.format(order.quantity) }}</td>
+                <td class="px-4 py-3 text-xs text-slate-500 max-w-[140px] truncate">
+                    {% if order.link %}
+                    <a href="{{ order.link }}" target="_blank" class="text-blue-500 hover:underline">{{ order.link }}</a>
+                    {% else %}—{% endif %}
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-500">
+                    {{ order.customer_email or '—' }}
+                    {% if order.customer_phone %}<br><span class="text-slate-400">{{ order.customer_phone }}</span>{% endif %}
+                </td>
+                <td class="px-4 py-3 font-semibold">GH₵{{ '%.2f'|format(order.amount|float) }}</td>
+                <td class="px-4 py-3">
+                    <span class="text-[10px] font-bold uppercase px-2 py-1 rounded-full
+                        {% if order.status == 'completed' %}bg-green-100 text-green-600
+                        {% elif order.status == 'failed' %}bg-red-100 text-red-600
+                        {% elif order.status == 'processing' %}bg-blue-100 text-blue-600
+                        {% elif order.status == 'pending' %}bg-amber-100 text-amber-600
+                        {% else %}bg-purple-100 text-purple-600{% endif %}">
+                        {{ order.status.replace('_',' ') }}
+                    </span>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs text-slate-400">
+                    {% if order.yoyomedia_order %}
+                        {{ order.yoyomedia_order }}
+                    {% elif order.safe_error_message %}
+                        <span class="text-red-500 font-sans font-medium not-italic">
+                            ⚠️ {{ order.safe_error_message }}
+                        </span>
+                    {% else %}—{% endif %}
+                </td>
+                <td class="px-4 py-3 text-slate-400 text-xs whitespace-nowrap">{{ order.created_at.strftime('%d %b %Y %H:%M') }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9" class="px-6 py-12 text-center text-slate-400">No SMM orders yet</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="text-xs text-slate-400 mt-3">{{ orders|length }} order(s) shown</p>
+{% endblock %}

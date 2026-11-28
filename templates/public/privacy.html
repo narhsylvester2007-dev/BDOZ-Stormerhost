@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Privacy Policy — Best Data Offer Zone{% endblock %}
+{% block content %}
+<div class="min-h-screen py-12 px-4">
+    <div class="max-w-3xl mx-auto">
+        <div class="text-center mb-10">
+            <img src="{{ url_for('static', filename='logo.png') }}?v=2" alt="Best Data Offer Zone" class="h-12 w-auto mx-auto mb-4">
+            <h1 class="text-3xl font-bold text-slate-900">Privacy Policy</h1>
+            <p class="text-slate-500 text-sm mt-2">Last updated: April 2026</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-8 space-y-6 text-slate-700 text-sm leading-relaxed">
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">1. Information We Collect</h2>
+                <p>We collect information you provide when registering: username, email address, phone number, and password (stored encrypted). We also collect transaction data, wallet activity, and login history (IP address, browser type) for security purposes.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">2. How We Use Your Information</h2>
+                <p>Your information is used to: operate and improve the Platform, process transactions and payments, send transactional emails (order confirmations, withdrawal updates), detect and prevent fraud, and comply with legal obligations.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">3. Information Sharing</h2>
+                <p>We do not sell your personal information. We share data only with: payment processors (Paystack) to process transactions, data providers (ElsBee Data) to fulfill orders, and law enforcement when legally required.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">4. Data Security</h2>
+                <p>We use industry-standard security measures including encrypted passwords, HTTPS, and secure session management. However, no system is 100% secure. You are responsible for keeping your login credentials confidential.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">5. Cookies & Local Storage</h2>
+                <p>We use browser local storage to remember your dark/light mode preference. We use session cookies for authentication. We do not use tracking or advertising cookies.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">6. Data Retention</h2>
+                <p>We retain your account data for as long as your account is active. Transaction records are kept for a minimum of 12 months for financial compliance. You may request account deletion by contacting support.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">7. Your Rights</h2>
+                <p>You have the right to access, correct, or delete your personal data. To exercise these rights, contact us at <a href="mailto:bestdataofferzone@gmail.com" class="text-blue-600 hover:underline">bestdataofferzone@gmail.com</a>.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">8. Changes to This Policy</h2>
+                <p>We may update this policy periodically. We will notify users of significant changes via email or an announcement on the Platform.</p>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold text-slate-900 mb-2">9. Contact</h2>
+                <p>For privacy-related questions, contact us at <a href="mailto:bestdataofferzone@gmail.com" class="text-blue-600 hover:underline">bestdataofferzone@gmail.com</a>.</p>
+            </section>
+        </div>
+
+        <div class="text-center mt-8">
+            <a href="{{ url_for('public.terms') }}" class="text-blue-600 hover:underline text-sm mr-4">Terms of Service</a>
+            <a href="{{ url_for('auth.login') }}" class="text-slate-500 hover:text-slate-700 text-sm">← Back to Login</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

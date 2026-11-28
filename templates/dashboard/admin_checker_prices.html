@@ -1,0 +1,95 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Result Checker Prices{% endblock %}
+{% block page_content %}
+<h1 class="text-2xl font-bold mb-2">Result Checker Prices</h1>
+<p class="text-slate-500 text-sm mb-6">Set prices and stock availability for WAEC and BECE result checkers.</p>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div class="bg-white rounded-2xl border border-slate-200 p-6">
+        <h2 class="font-bold mb-4">Set Price</h2>
+        <form method="POST" action="{{ url_for('checker.save_checker_price') }}" class="space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Checker Type</label>
+                <select name="checker_type" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="WAEC">WAEC</option>
+                    <option value="BECE">BECE</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Price (GH₵)</label>
+                <input type="number" name="price" step="0.01" min="0.01" required placeholder="e.g. 20.00"
+                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <button type="submit" onclick="setButtonLoading(this)" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all">
+                Save Price
+            </button>
+        </form>
+    </div>
+
+    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 border-b border-slate-200">
+                <tr>
+                    <th class="text-left px-6 py-4 font-semibold text-slate-600">Type</th>
+                    <th class="text-left px-6 py-4 font-semibold text-slate-600">Price (GH₵)</th>
+                    <th class="text-left px-6 py-4 font-semibold text-slate-600">Stock</th>
+                    <th class="text-left px-6 py-4 font-semibold text-slate-600">Last Updated</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for p in prices %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-6 py-4 font-bold">{{ p.checker_type }}</td>
+                    <td class="px-6 py-4 font-semibold text-green-600">GH₵{{ '%.2f'|format(p.price|float) }}</td>
+                    <td class="px-6 py-4">
+                        <button onclick="toggleStock({{ p.id }}, this)"
+                            data-active="{{ '1' if p.is_active else '0' }}"
+                            class="flex items-center space-x-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all
+                            {% if p.is_active %}bg-green-50 border-green-300 text-green-700 hover:bg-green-100
+                            {% else %}bg-red-50 border-red-300 text-red-600 hover:bg-red-100{% endif %}">
+                            <span class="w-2 h-2 rounded-full {% if p.is_active %}bg-green-500{% else %}bg-red-500{% endif %}"></span>
+                            <span>{{ 'In Stock' if p.is_active else 'Out of Stock' }}</span>
+                        </button>
+                    </td>
+                    <td class="px-6 py-4 text-slate-400 text-xs">{{ p.updated_at.strftime('%d %b %Y %H:%M') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="px-6 py-12 text-center text-slate-400">No prices set yet</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+function toggleStock(priceId, btn) {
+    var isActive = btn.getAttribute('data-active') === '1';
+    var newActive = !isActive;
+    btn.disabled = true;
+    fetch('{{ url_for("checker.toggle_checker_stock") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({price_id: priceId, is_active: newActive})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            btn.setAttribute('data-active', newActive ? '1' : '0');
+            var dot = btn.querySelector('span:first-child');
+            var label = btn.querySelector('span:last-child');
+            if (newActive) {
+                btn.className = 'flex items-center space-x-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all bg-green-50 border-green-300 text-green-700 hover:bg-green-100';
+                dot.className = 'w-2 h-2 rounded-full bg-green-500';
+                label.textContent = 'In Stock';
+            } else {
+                btn.className = 'flex items-center space-x-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all bg-red-50 border-red-300 text-red-600 hover:bg-red-100';
+                dot.className = 'w-2 h-2 rounded-full bg-red-500';
+                label.textContent = 'Out of Stock';
+            }
+        } else { alert('Failed to update stock'); }
+    })
+    .catch(function() { alert('Request failed'); })
+    .finally(function() { btn.disabled = false; });
+}
+</script>
+{% endblock %}

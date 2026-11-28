@@ -1,0 +1,149 @@
+{% extends 'dashboard/layout.html' %}
+<style>
+  .ai-thinking-dots span {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #94a3b8;
+    margin: 0 2px;
+    animation: bounce 1.4s infinite ease-in-out both;
+  }
+  .ai-thinking-dots span:nth-child(1) { animation-delay: -0.32s; }
+  .ai-thinking-dots span:nth-child(2) { animation-delay: -0.16s; }
+  .ai-thinking-dots span:nth-child(3) { animation-delay: 0s; }
+  @keyframes bounce {
+    0%, 80%, 100% { transform: scale(0); opacity: 0.5; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+</style>
+{% block page_content %}
+<div class="max-w-3xl mx-auto py-6">
+  <div class="glass-card rounded-2xl overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div>
+        <h1 class="text-xl font-bold text-slate-800">AI Assistant</h1>
+        <p class="text-xs text-slate-500">Ask about your personal wallet, recent orders, or BDOZ guides. Answers are read-only and use stored data.</p>
+      </div>
+      <button onclick="clearChat()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold rounded-lg">
+        Clear chat
+      </button>
+    </div>
+    <div id="chatMessages" class="p-6 space-y-4 min-h-[320px] max-h-[480px] overflow-y-auto bg-slate-50/50">
+      <div class="flex items-start gap-3">
+        <img src="{{ url_for('static', filename='images/ai-widget-icon.png') }}" class="w-8 h-8 rounded-full object-cover shrink-0" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+        <div class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0" style="display:none;">AI</div>
+        <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none px-4 py-3 text-sm text-slate-700 shadow-sm">
+          Hello! I am your BDOZ assistant. How can I help you today?
+        </div>
+      </div>
+    </div>
+    <div class="p-4 border-t border-slate-100 bg-white">
+      <form id="chatForm" class="flex gap-3">
+        <input type="text" id="chatInput" placeholder="Type your question..." autocomplete="off"
+          class="flex-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+        <button type="submit"
+          class="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl transition-all">
+          Send
+        </button>
+      </form>
+      <p id="chatError" class="text-xs text-red-600 mt-2 hidden"></p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const form = document.getElementById('chatForm');
+const input = document.getElementById('chatInput');
+const box = document.getElementById('chatMessages');
+const err = document.getElementById('chatError');
+
+function addMsg(text, who) {
+  const wrap = document.createElement('div');
+  wrap.className = 'flex items-start gap-3 ' + (who === 'me' ? 'flex-row-reverse' : '');
+  const avatar = document.createElement('div');
+  avatar.className = 'w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ' + (who === 'me' ? 'bg-slate-800 text-white' : 'bg-blue-600 text-white');
+  if (who === 'me') {
+    avatar.textContent = 'ME';
+  } else {
+    const img = document.createElement('img');
+    img.src = "{{ url_for('static', filename='images/ai-widget-icon.png') }}";
+    img.className = 'w-8 h-8 rounded-full object-cover shrink-0';
+    img.onerror = function() {
+      avatar.removeChild(img);
+      avatar.textContent = 'AI';
+    };
+    avatar.appendChild(img);
+  }
+  const bubble = document.createElement('div');
+  const isError = who === 'ai' && /something went wrong|not configured|Network error/i.test(text);
+  bubble.className = who === 'me' ? 'bg-blue-600 text-white rounded-2xl rounded-tr-none px-4 py-3 text-sm shadow-sm' : 'bg-white border border-slate-200 text-slate-700 rounded-2xl rounded-tl-none px-4 py-3 text-sm shadow-sm';
+  if (isError) {
+    bubble.className = 'bg-red-50 border border-red-200 text-red-700 rounded-2xl rounded-tl-none px-4 py-3 text-sm shadow-sm';
+  }
+  bubble.style.whiteSpace = 'pre-wrap';
+  bubble.textContent = text;
+  wrap.appendChild(avatar);
+  wrap.appendChild(bubble);
+  box.appendChild(wrap);
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearChat() {
+  fetch('/ai-chat/reset', {method: 'POST'})
+  box.innerHTML = '';
+  addMsg('Chat cleared. How can I help you?', 'ai');
+}
+
+function showThinking() {
+  const wrap = document.createElement('div');
+  wrap.className = 'flex items-start gap-3';
+  const avatar = document.createElement('div');
+  avatar.className = 'w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0';
+  avatar.textContent = 'AI';
+  const bubble = document.createElement('div');
+  bubble.className = 'bg-white border border-slate-200 rounded-2xl rounded-tl-none px-4 py-3 text-sm shadow-sm';
+  bubble.innerHTML = '<span class="ai-thinking-dots"><span></span><span></span><span></span></span>';
+  wrap.appendChild(avatar);
+  wrap.appendChild(bubble);
+  box.appendChild(wrap);
+  box.scrollTop = box.scrollHeight;
+  return wrap;
+}
+
+form.addEventListener('submit', function(e) {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  err.classList.add('hidden');
+  addMsg(text, 'me');
+  const thinkingEl = showThinking();
+  fetch('/ai-chat/api', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({message: text})
+  })
+  .then(r => r.json())
+  .then(data => {
+    thinkingEl.remove();
+    if (data.error) {
+      err.textContent = data.error;
+      err.classList.remove('hidden');
+      return;
+    }
+    addMsg(data.reply || 'No reply.', 'ai');
+  })
+  .catch(() => {
+    thinkingEl.remove();
+    err.textContent = 'Network error. Please try again.';
+    err.classList.remove('hidden');
+    addMsg('Sorry, I could not reach the AI right now.', 'ai');
+  });
+});
+
+input.focus();
+</script>
+{% endblock %}
