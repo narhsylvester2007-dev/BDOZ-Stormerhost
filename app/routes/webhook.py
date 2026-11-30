@@ -833,18 +833,18 @@ def poll_pending_orders():
     """
     Polls providers for all pending/processing/on-hold orders and updates their status.
     Called by cPanel cron. One URL does keep-alive + status sync.
-    Accepts POLL_SECRET, ELSBEE_API_KEY, or the live cron secret.
-    GET always runs so a single cron job is enough.
+    Requires POLL_SECRET (or the legacy ELSBEE_API_KEY).
     """
     allowed = {
         (os.environ.get('POLL_SECRET') or '').strip(),
         (os.environ.get('ELSBEE_API_KEY') or '').strip(),
-        'bdoz-poll-2026',
     }
     allowed.discard('')
     provided = (request.args.get('secret') or
                 request.headers.get('X-Poll-Secret') or '').strip()
-    if request.method == 'POST' and allowed and provided and provided not in allowed:
+    if not allowed:
+        return jsonify({'error': 'Polling is not configured'}), 503
+    if not provided or not any(hmac.compare_digest(provided, secret) for secret in allowed):
         return jsonify({'error': 'Unauthorized'}), 401
 
     import time

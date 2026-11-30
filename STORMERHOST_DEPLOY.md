@@ -43,6 +43,9 @@ A MySQL dump is already prepared (`bdoz_mysql_dump.sql`).
 4. Click **Create**.
 
 cPanel will create a virtualenv and show you the activation command (copy it).
+   It will also generate the Passenger `.htaccess` file for the domain document
+   root. Keep that generated file on the server; do not add its host paths or
+   environment variables to the project repository.
 
 ---
 
@@ -67,17 +70,16 @@ cPanel will create a virtualenv and show you the activation command (copy it).
 
 ## 5. Create the `.env` file
 
-In the application root create a file named `.env` with content similar to the one below  
-(replace the database values with the ones from step 2):
+Copy `.env.example` to a new file named `.env` in the application root, then
+replace the placeholders (at minimum, the database values from step 2):
 
 ```env
 SECRET_KEY=change-this-to-a-long-random-string
 DATABASE_URL=mysql+pymysql://username_bdozuser:YOUR_DB_PASSWORD@localhost/username_bdoz
 
-# Copy the rest of your keys from the provided .env
+# Copy only the remaining provider keys that your deployment uses
 AI_CHAT_TIMEOUT_HOURS=4
 AI_PROVIDER=groq
-# ... all other keys (Paystack, ElsBee, Mail, etc.)
 ```
 
 Important:
@@ -140,10 +142,12 @@ Open `passenger_wsgi.py` and make sure it looks like this:
 import sys
 import os
 
-sys.path.insert(0, os.path.dirname(__file__))
+app_root = os.path.dirname(os.path.abspath(__file__))
+if app_root not in sys.path:
+    sys.path.insert(0, app_root)
 
 from dotenv import load_dotenv
-load_dotenv(os.path.join(os.path.dirname(__file__), '.env'))
+load_dotenv(os.path.join(app_root, '.env'), override=False)
 
 from run import app as application
 ```
@@ -185,9 +189,10 @@ If the site does not load:
 - [ ] Set up a **Cron Job** (optional but recommended) if background polling is unreliable on shared hosting:
 
   ```
-  */2 * * * * curl -s https://yourdomain.com/api/internal/poll >/dev/null 2>&1
+  */2 * * * * curl -s "https://yourdomain.com/webhook/poll?secret=YOUR_POLL_SECRET" >/dev/null 2>&1
   ```
-  (You may need to add a protected poll endpoint; the app already has an in-process poller.)
+  Set `POLL_SECRET` in `.env` to a long random value and use the same value in
+  the cron URL. The endpoint rejects requests when it is missing.
 
 ---
 
@@ -207,6 +212,7 @@ If the site does not load:
 
 - Change `SECRET_KEY` to a long random value.
 - Keep `.env` outside any public web directory if possible.
+- Do not commit `.env` or a cPanel-generated `.htaccess` containing credentials.
 - Rotate any API keys that were previously exposed.
 - Enable SSL (Let’s Encrypt) from cPanel → SSL/TLS.
 

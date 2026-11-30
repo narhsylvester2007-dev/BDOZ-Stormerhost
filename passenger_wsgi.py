@@ -1,16 +1,15 @@
-import importlib.machinery
-import importlib.util
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(__file__))
+APP_ROOT = os.path.dirname(os.path.abspath(__file__))
 
-def load_source(modname, filename):
-    loader = importlib.machinery.SourceFileLoader(modname, filename)
-    spec = importlib.util.spec_from_file_location(modname, filename, loader=loader)
-    module = importlib.util.module_from_spec(spec)
-    loader.exec_module(module)
-    return module
+if APP_ROOT not in sys.path:
+    sys.path.insert(0, APP_ROOT)
 
-wsgi = load_source('wsgi', 'run.py')
-application = wsgi.app
+os.chdir(APP_ROOT)
+
+from dotenv import load_dotenv
+
+load_dotenv(os.path.join(APP_ROOT, ".env"), override=False)
+
+from run import app as application

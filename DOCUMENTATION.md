@@ -633,7 +633,7 @@ Run these in the Render shell or locally:
 - **Service type:** Web Service
 - **Build command:** `pip install -r requirements.txt`
 - **Start command:** `gunicorn run:app` (see `Procfile`)
-- **Cron job:** `GET /webhook/poll?secret=<DATABOSS_API_KEY>` every 2 minutes
+- **Cron job:** `GET /webhook/poll?secret=<POLL_SECRET>` every 2 minutes
 - **Database:** PostgreSQL (Render managed)
 - **Order retry migration:** Run once with `RUN_MIGRATIONS=1` to add transaction retry/refund columns, then remove the variable for normal starts.
 - **StormerHost browser repair:** If startup migrations cannot be run, an admin can visit `/admin/repair-order-retry-columns` directly, verify the admin email/password, confirm a database backup, and add missing retry/storefront appearance columns or create only the two storefront application tables.

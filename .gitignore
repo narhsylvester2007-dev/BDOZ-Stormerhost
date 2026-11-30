@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+public/.htaccess
 .kilo/
 .php-preview-router.php
 __pycache__/
