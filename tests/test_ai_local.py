@@ -5,9 +5,9 @@ from unittest.mock import patch
 
 from app import create_app, db
 from app.models import (
-    BundlePrice, KnowledgeBase, SiteConfig, Storefront, StorefrontApplication,
-    StorefrontOrder, StorefrontWallet, SupportTicket, Transaction, User, Wallet,
-    WithdrawalRequest,
+    BundlePrice, KnowledgeBase, SiteConfig, Storefront, StorefrontAgent,
+    StorefrontAgentTopup, StorefrontAgentWallet, StorefrontApplication,
+    StorefrontOrder, StorefrontWallet, SupportTicket, Transaction, User, Wallet, WithdrawalRequest,
 )
 from app.routes.ai import _ai_rate_cache
 from app.services.knowledge_base import invalidate_cache
@@ -211,6 +211,129 @@ class LocalAiTests(unittest.TestCase):
         SiteConfig.set('network_disabled_MTN', '1')
         db.session.commit()
         self.assertIn('disabled', self.ask('price of MTN 1GB').json['reply'])
+
+    def test_reference_status_and_followup_price(self):
+        db.session.add_all([
+            Transaction(user_id=self.alice, reference='TOPUP_ALICE123', network='TOPUP', volume='0',
+                        recipient='private', amount=Decimal('12'), status='pending', price_type='topup'),
+            Transaction(user_id=self.bob, reference='TOPUP_BOB12345', network='TOPUP', volume='0',
+                        recipient='private', amount=Decimal('99'), status='completed', price_type='topup'),
+            BundlePrice(owner_id=self.admin, network='MTN', volume='1GB',
+                        price_type='agent', price=Decimal('7'), is_active=True),
+            BundlePrice(owner_id=self.admin, network='MTN', volume='2GB',
+                        price_type='agent', price=Decimal('13'), is_active=True),
+        ])
+        db.session.commit()
+        self.login(self.alice)
+        reply = self.ask('check TOPUP_ALICE123').json['reply']
+        self.assertIn('12.00', reply)
+        self.assertIn('stored status', reply)
+        self.assertIn('not found', self.ask('check TOPUP_BOB12345').json['reply'])
+        self.assertIn('pending', self.ask('check BDOZ_AAAA').json['reply'])
+        self.assertIn('7.00', self.ask('price of MTN 1GB').json['reply'])
+        self.assertIn('13.00', self.ask('what about 2GB?').json['reply'])
+        self.login(self.bob)
+        self.assertNotIn('13.00', self.ask('what about 2GB?').json['reply'])
+        self.login(self.alice)
+        self.ask('price of MTN 1GB')
+        self.client.post('/ai-chat/reset')
+        self.assertNotIn('13.00', self.ask('what about 2GB?').json['reply'])
+
+    def test_spelling_and_live_withdrawal_limits(self):
+        SiteConfig.set('withdrawal_min', '35')
+        SiteConfig.set('withdrawal_limit', '250')
+        db.session.commit()
+        self.login(self.alice)
+        reply = self.ask('What is the withdrawl fee and limit?').json['reply']
+        self.assertIn('35.00', reply)
+        self.assertIn('250.00', reply)
+        self.assertIn('2.5%', reply)
+        self.assertIn('12.34', self.ask('my wallet balnce').json['reply'])
+        SiteConfig.set('withdrawal_min', '40')
+        SiteConfig.set('withdrawal_limit', '0')
+        db.session.commit()
+        reply = self.ask('withdrawal minimum and maximum').json['reply']
+        self.assertIn('40.00', reply)
+        self.assertIn('no configured maximum', reply)
+
+    def test_storefront_agent_assistant_is_scoped_and_csrf_protected(self):
+        application = StorefrontApplication(
+            owner_id=self.alice, shop_name='Shop', requested_subdomain='shop',
+            business_name='Shop', contact_name='Owner', contact_email='owner@example.test',
+            contact_phone='0240000000', payment_mode='bdoz')
+        db.session.add(application)
+        db.session.flush()
+        shop = Storefront(application_id=application.id, owner_id=self.alice, name='Shop',
+                          subdomain='shop', payment_mode='bdoz', status='active')
+        db.session.add(shop)
+        db.session.flush()
+        agent = StorefrontAgent(storefront_id=shop.id, display_name='Agent',
+                                email='shopagent@example.test', path_slug='agent',
+                                password_hash='x', status='active')
+        other = StorefrontAgent(storefront_id=shop.id, display_name='Other',
+                                email='other@example.test', path_slug='other',
+                                password_hash='x', status='active')
+        db.session.add_all([agent, other])
+        db.session.flush()
+        for item, suffix, balance in ((agent, 'ALICE', '12'), (other, 'OTHER', '999')):
+            db.session.add(StorefrontAgentWallet(storefront_agent_id=item.id,
+                                                 prepaid_balance=Decimal(balance), earnings_balance=Decimal('3')))
+            db.session.add(StorefrontAgentTopup(
+                storefront_agent_id=item.id, reference=f'SFT{suffix}123456', paystack_ref=f'PAY{suffix}',
+                amount=Decimal(balance), charge_amount=Decimal(balance), status='completed'))
+            db.session.add(StorefrontOrder(
+                storefront_id=shop.id, storefront_agent_id=item.id, reference=f'SFO{suffix}123456',
+                paystack_ref=f'ORD{suffix}', network='MTN', volume='1GB', recipient='0240000000',
+                amount=Decimal('7'), charge_amount=Decimal('7'), cost=Decimal('6'),
+                shop_earning=Decimal('1'), status='pending'))
+        db.session.commit()
+        url = 'https://shop.' + self.app.config['STOREFRONT_BASE_DOMAIN']
+        client = self.app.test_client()
+        self.assertEqual(client.post('/dashboard/assistant/chat', base_url=url, json={'message': 'balance'}).status_code, 401)
+        with client.session_transaction(base_url=url) as state:
+            state['storefront_agent_id'] = agent.id
+            state['storefront_agent_storefront_id'] = shop.id
+            state[f'storefront_agent_csrf_{shop.id}'] = 'test-token'
+        page = client.get('/dashboard/assistant', base_url=url)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b'/dashboard/support', page.data)
+        with client.session_transaction(base_url=url) as state:
+            token = state[f'storefront_agent_csrf_{shop.id}']
+        self.assertEqual(client.post('/dashboard/assistant/chat', base_url=url,
+                                     json={'message': 'balance'}).status_code, 403)
+
+        def ask_shop(question):
+            return client.post('/dashboard/assistant/chat', base_url=url,
+                               json={'message': question, 'form_token': token})
+
+        wallet = ask_shop('my wallet balance')
+        self.assertEqual(wallet.headers['Cache-Control'], 'no-store')
+        self.assertIn('12.00', wallet.json['reply'])
+        self.assertNotIn('999.00', wallet.json['reply'])
+        self.assertIn('SFOALICE123456', ask_shop('show my orders').json['reply'])
+        self.assertIn('No matching', ask_shop('SFOOTHER123456').json['reply'])
+        self.assertIn('SFTALICE123456', ask_shop('SFTALICE123456').json['reply'])
+        self.assertIn('No matching', ask_shop('SFTOTHER123456').json['reply'])
+        self.assertIn('/dashboard/withdraw', ask_shop('withdrawal fee').json['reply'])
+        self.assertIn('/dashboard/topup', ask_shop('how do I top up').json['reply'])
+        with client.session_transaction(base_url=url) as state:
+            state['storefront_agent_storefront_id'] = shop.id + 1
+        self.assertEqual(ask_shop('my balance').status_code, 401)
+        with client.session_transaction(base_url=url) as state:
+            state['storefront_agent_id'] = agent.id
+            state['storefront_agent_storefront_id'] = shop.id
+        agent.status = 'suspended'
+        db.session.commit()
+        self.assertEqual(ask_shop('my balance').status_code, 401)
+
+    def test_support_link_requires_user_to_submit_ticket(self):
+        self.login(self.alice)
+        page = self.client.get('/ai-chat')
+        self.assertIn(b'/support', page.data)
+        self.ask('I need help creating a support ticket')
+        self.assertEqual(SupportTicket.query.count(), 0)
+        self.assertEqual(self.client.get('/support').status_code, 200)
+        self.assertEqual(SupportTicket.query.count(), 0)
 
     def test_topups_withdrawals_and_tickets_are_user_scoped(self):
         for user_id, suffix in ((self.alice, 'ALICE'), (self.bob, 'BOB')):
