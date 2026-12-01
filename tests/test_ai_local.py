@@ -4,8 +4,9 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from app import create_app, db
-from app.models import Transaction, User, Wallet
+from app.models import KnowledgeBase, Transaction, User, Wallet
 from app.routes.ai import _ai_rate_cache
+from app.services.knowledge_base import invalidate_cache
 
 
 class LocalAiTests(unittest.TestCase):
@@ -23,6 +24,7 @@ class LocalAiTests(unittest.TestCase):
         self.context = self.app.app_context()
         self.context.push()
         db.create_all()
+        invalidate_cache()
         alice = User(username='alice', email='alice@example.test', password_hash='x', role='agent')
         bob = User(username='bob', email='bob@example.test', password_hash='x', role='agent')
         admin = User(username='admin', email='admin@example.test', password_hash='x', role='admin')
@@ -55,6 +57,7 @@ class LocalAiTests(unittest.TestCase):
         db.engine.dispose()
         self.context.pop()
         _ai_rate_cache.clear()
+        invalidate_cache()
 
     def login(self, user_id):
         from flask import g
@@ -133,6 +136,44 @@ class LocalAiTests(unittest.TestCase):
         db.session.expire_all()
         self.assertEqual(Transaction.query.count(), original_count)
         self.assertEqual(Wallet.query.filter_by(user_id=self.alice).first().balance, original_wallet)
+
+    def test_expanded_guides_and_account_intent(self):
+        self.login(self.alice)
+        cases = (
+            ('How do I reset my password?', '/forgot-password'),
+            ('How do I withdraw my commission?', '/withdraw'),
+            ('What does pending order mean?', 'Awaiting payment'),
+            ('How do I buy a WAEC checker?', '/checker'),
+            ('How do I contact support?', '/support'),
+            ('How do I use the API?', '/api-docs'),
+            ('How do storefront agents buy bulk orders?', 'storefront agent prepaid wallet'),
+            ('How do I change my email?', '/profile'),
+            ('My wallet topup was not credited', 'payment reference'),
+            ('My data order was not delivered', 'recipient'),
+            ('How can I invite subagents?', '/my-subagents'),
+            ('How do I see my earnings history?', '/earnings'),
+        )
+        for question, expected in cases:
+            with self.subTest(question=question):
+                _ai_rate_cache.clear()
+                reply = self.ask(question)
+                self.assertEqual(reply.status_code, 200)
+                self.assertIn(expected.lower(), reply.json['reply'].lower())
+
+    def test_unknown_general_questions_do_not_get_unrelated_buy_guide(self):
+        self.login(self.alice)
+        for question in ('How do I buy a house?', 'What is the capital of Ghana?'):
+            with self.subTest(question=question):
+                self.assertIn('could not find an answer', self.ask(question).json['reply'])
+
+    def test_admin_guides_are_searchable(self):
+        db.session.add(KnowledgeBase(
+            category='faq', title='Mascot details', content='Our mascot is a friendly bird.',
+            keywords='mascot, bird', is_active=True))
+        db.session.commit()
+        invalidate_cache()
+        self.login(self.alice)
+        self.assertIn('friendly bird', self.ask('Tell me about the mascot').json['reply'])
 
     def test_missing_wallet_and_bad_input(self):
         self.login(self.admin)

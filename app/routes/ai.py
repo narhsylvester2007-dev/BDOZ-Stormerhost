@@ -55,6 +55,23 @@ def _account_answer(message, action, user):
             return 'That order was not found in your personal BDOZ orders. Check the reference or contact support.'
         return 'Your recorded order:\n' + _order_line(order) + '\nThis is the stored status, not a live provider check.'
 
+    if not action and (
+        (re.search(r'\b(withdraw|withdrawal|cashout)\b', text)
+         and re.search(r'\b(how|fee|fees|minimum|maximum|limit|request)\b', text))
+        or (re.search(r'\b(what does|what is|meaning of|explain)\b', text)
+            and re.search(r'\b(order|payment)\b', text)
+            and re.search(r'\b(status|pending|processing|failed|completed|refunded|on.hold)\b', text))
+        or (re.search(r'\b(change|update|enable|disable)\b', text)
+            and re.search(r'\b(profile|email|username|password|2fa)\b', text))
+        or (re.search(r'\b(wallet|top.?up|deposit|payment)\b', text)
+            and re.search(r'\b(not credited|missing|deducted|debited)\b', text))
+        or (re.search(r'\b(order|data|bundle)\b', text)
+            and re.search(r'\b(not received|not delivered|delayed|no data)\b', text))
+        or (re.search(r'\b(earnings|commission)\b', text)
+            and re.search(r'\b(history|earn|earned)\b', text))
+    ):
+        return None
+
     if re.search(r'\b(balance|balances|how much (?:money|credit|funds|commission)|'
                  r'(?:my|our) (?:wallet|earnings|commission))\b', text):
         wallet = Wallet.query.filter_by(user_id=user.id).first()
@@ -147,8 +164,9 @@ def api():
         if answer is None:
             guides = search(message, limit=1)
             answer = (f'Related BDOZ guide: {guides[0].title}\n{guides[0].content}' if guides else
-                      'I could not find a matching BDOZ guide. Try asking about your wallet, '
-                      'your orders, or a specific BDOZ feature, or contact support.')
+                      'I could not find an answer in the local guides. I can help with '
+                      'supported BDOZ features and account questions, but I cannot answer '
+                      'general knowledge questions. For site help, contact support at /support.')
         response = jsonify({'reply': answer})
         response.headers['Cache-Control'] = 'no-store'
         return response
