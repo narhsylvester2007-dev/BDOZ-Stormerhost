@@ -2,11 +2,15 @@
 import logging
 import re
 from datetime import datetime
+from decimal import Decimal
 
 from flask import Blueprint, jsonify, render_template, request, session
 from flask_login import current_user, login_required
 
-from app.models import Transaction, Wallet
+from app.models import (
+    BundlePrice, Storefront, StorefrontOrder, StorefrontWallet, SupportTicket,
+    Transaction, User, Wallet, WithdrawalRequest,
+)
 from app.services.knowledge_base import search
 
 logger = logging.getLogger(__name__)
@@ -39,6 +43,124 @@ def _order_line(order):
     date = order.created_at.strftime('%Y-%m-%d %H:%M UTC') if order.created_at else 'date unavailable'
     return (f'{order.reference}: {order.network} {order.volume}, recipient {order.recipient}, '
             f'GH₵{order.amount:.2f}, {order.status.replace("_", " ")} ({date}).')
+
+
+def _database_answer(message, user):
+    text = message.lower()
+    personal = re.search(r'\b(my|mine|our|me|recent|latest|show|list)\b', text)
+    shop_reference = re.search(r'\b(?:SFO|SFB)[A-Z0-9]{6,}\b', message, re.IGNORECASE)
+
+    if (shop_reference or (re.search(r'\b(storefront|shop)\b', text) and personal
+            and not re.search(r'\b(apply|create|set up)\b', text))):
+        shop = None
+        if user.role == 'agent' and user.is_active and user.is_approved:
+            shop = Storefront.query.filter_by(owner_id=user.id).first()
+        if not shop:
+            return ('No storefront owned by your BDOZ account was found. '
+                    'Storefront agents use a separate shop login.')
+        if shop_reference or re.search(r'\b(order|orders|sales|delivery)\b', text):
+            query = StorefrontOrder.query.filter_by(storefront_id=shop.id)
+            if shop_reference:
+                query = query.filter_by(reference=shop_reference.group().upper())
+            orders = query.order_by(
+                StorefrontOrder.created_at.desc(), StorefrontOrder.id.desc()
+            ).limit(5).all()
+            if not orders:
+                return 'No orders were found for your storefront.'
+            return ('Your storefront’s latest orders (up to 5; stored statuses):\n'
+                    + '\n'.join(f'{order.reference}: {order.network} {order.volume}, '
+                                f'{order.status.replace("_", " ")}' for order in orders))
+        if re.search(r'\b(balance|wallet|earnings|money|funds)\b', text):
+            wallet = StorefrontWallet.query.filter_by(storefront_id=shop.id).first()
+            if not wallet:
+                return 'No storefront earnings wallet was found for your shop.'
+            return (f'Your storefront earnings wallet: GH₵{wallet.balance:.2f}. '
+                    'This is separate from your personal BDOZ wallet.')
+        if re.search(r'\b(status|application|shop|storefront)\b', text):
+            return f'Your storefront {shop.name}: {shop.status.replace("_", " ")}.'
+
+    if (personal and re.search(r'\b(ticket|tickets)\b', text)
+            and not re.search(r'\b(create|submit|open|how)\b', text)):
+        tickets = SupportTicket.query.filter_by(user_id=user.id).order_by(
+            SupportTicket.created_at.desc(), SupportTicket.id.desc()
+        ).limit(5).all()
+        if not tickets:
+            return 'No support tickets were found for your account.'
+        return ('Your latest support tickets (up to 5):\n'
+                + '\n'.join(f'#{ticket.id}: {ticket.subject} — {ticket.status.replace("_", " ")}'
+                            for ticket in tickets))
+
+    if personal and re.search(r'\b(withdrawal|withdrawals|withdraw)\b', text) and re.search(
+        r'\b(status|history|recent|latest|show|list|my)\b', text
+    ) and not re.search(r'\b(how|fee|fees|minimum|maximum|limit)\b', text):
+        withdrawals = WithdrawalRequest.query.filter_by(user_id=user.id).order_by(
+            WithdrawalRequest.created_at.desc(), WithdrawalRequest.id.desc()
+        ).limit(5).all()
+        if not withdrawals:
+            return 'No withdrawal requests were found for your account.'
+        return ('Your latest withdrawal requests (up to 5; stored statuses):\n'
+                + '\n'.join(f'#{item.id}: GH₵{item.amount:.2f}, {item.status.replace("_", " ")}'
+                            for item in withdrawals))
+
+    if personal and re.search(r'\b(top.?ups?|deposits?|payments?)\b', text) and re.search(
+        r'\b(history|status|recent|latest|show|list)\b', text
+    ) and not re.search(r'\b(order|orders)\b', text):
+        if user.role == 'admin':
+            return ('Admin top-ups may use a shared wallet and cannot be reliably attributed '
+                    'to your personal account. Check the wallet dashboard.')
+        topups = Transaction.query.filter_by(user_id=user.id, network='TOPUP').order_by(
+            Transaction.created_at.desc(), Transaction.id.desc()
+        ).limit(5).all()
+        if not topups:
+            return 'No BDOZ wallet top-ups were found for your account.'
+        return ('Your latest BDOZ wallet top-ups (up to 5; stored statuses):\n'
+                + '\n'.join(f'{item.reference}: GH₵{item.amount:.2f}, {item.status.replace("_", " ")}'
+                            for item in topups)
+                + '\nThis does not include other payment types.')
+
+    network = None
+    if re.search(r'\bmtn\b', text):
+        network = 'MTN'
+    elif re.search(r'\b(telecel|vodafone|tel)\b', text):
+        network = 'TEL'
+    elif re.search(r'\b(airteltigo|airtig[o]?|tigo)\b', text) or re.search(r'\bAT\b', message):
+        network = 'AT'
+    volume = re.search(r'\b(\d+(?:\.\d+)?)\s*(?:gb|gigabytes?|gigs?)\b', text)
+    if ((re.search(r'\b(price|prices|cost|costs)\b', text)
+            or (re.search(r'\bhow much\b', text) and (network or volume)))
+            and (network or volume or (
+                re.search(r'\b(data|bundle|network)\b', text)
+                and not re.search(r'\b(how|set|change|manage)\b', text)))):
+        if not network:
+            return 'Please specify a network (MTN, AT or Telecel) for your BDOZ wallet price.'
+        if not volume:
+            return f'Please specify a bundle size, for example {network} 1GB.'
+        from app.routes.dashboard import _is_network_disabled
+        from app.services.commission import get_cost_for_user
+
+        if _is_network_disabled(network):
+            return f'{network} is currently disabled for BDOZ data purchases.'
+        requested = volume.group(1)
+        admin = User.query.filter_by(role='admin').order_by(User.id).first()
+        owner_ids = [admin.id] if admin else []
+        if user.parent_id:
+            owner_ids.append(user.parent_id)
+        candidates = BundlePrice.query.filter(
+            BundlePrice.owner_id.in_(owner_ids), BundlePrice.network == network,
+            BundlePrice.is_active.is_(True)
+        ).with_entities(BundlePrice.volume).distinct().all()
+        matching = []
+        for row in candidates:
+            size = re.fullmatch(r'(\d+(?:\.\d+)?)\s*GB', row.volume, re.IGNORECASE)
+            if size and Decimal(size.group(1)) == Decimal(requested):
+                matching.append(row.volume)
+        for size in matching:
+            price = get_cost_for_user(user, network, size)
+            if price:
+                return (f'Your current BDOZ wallet purchase price for {network} {size} '
+                        f'is GH₵{price:.2f}. Customer-link and storefront prices may differ.')
+        return f'No active BDOZ wallet purchase price was found for {network} {requested}GB.'
+    return None
 
 
 def _account_answer(message, action, user):
@@ -115,7 +237,10 @@ def _account_answer(message, action, user):
                 + '\nThese are stored statuses, not live provider checks. Customer-link and PMU orders are not included.')
 
     if re.search(r'\b(my account|my profile|my username|my email|my role|who am i)\b', text):
-        return f'Your BDOZ account: {user.username}\nEmail: {user.email}\nRole: {user.role}.'
+        return (f'Your BDOZ account: {user.username}\nEmail: {user.email}\nRole: {user.role}.'
+                f'\nAccount: {"active" if user.is_active else "inactive"}; '
+                f'{"approved" if user.is_approved else "not approved"}.'
+                f'\nEmail two-factor authentication: {"enabled" if user.two_fa_enabled else "disabled"}.')
     return None
 
 
@@ -160,7 +285,9 @@ def api():
     if not _check_rate_limit(current_user.id):
         return jsonify({'error': 'Too many requests. Please wait a minute.'}), 429
     try:
-        answer = _account_answer(message, action, current_user)
+        answer = _database_answer(message, current_user) if not action else None
+        if answer is None:
+            answer = _account_answer(message, action, current_user)
         if answer is None:
             guides = search(message, limit=1)
             answer = (f'Related BDOZ guide: {guides[0].title}\n{guides[0].content}' if guides else

@@ -4,7 +4,11 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from app import create_app, db
-from app.models import KnowledgeBase, Transaction, User, Wallet
+from app.models import (
+    BundlePrice, KnowledgeBase, SiteConfig, Storefront, StorefrontApplication,
+    StorefrontOrder, StorefrontWallet, SupportTicket, Transaction, User, Wallet,
+    WithdrawalRequest,
+)
 from app.routes.ai import _ai_rate_cache
 from app.services.knowledge_base import invalidate_cache
 
@@ -25,8 +29,8 @@ class LocalAiTests(unittest.TestCase):
         self.context.push()
         db.create_all()
         invalidate_cache()
-        alice = User(username='alice', email='alice@example.test', password_hash='x', role='agent')
-        bob = User(username='bob', email='bob@example.test', password_hash='x', role='agent')
+        alice = User(username='alice', email='alice@example.test', password_hash='x', role='agent', is_approved=True)
+        bob = User(username='bob', email='bob@example.test', password_hash='x', role='agent', is_approved=True)
         admin = User(username='admin', email='admin@example.test', password_hash='x', role='admin')
         db.session.add_all([alice, bob, admin])
         db.session.flush()
@@ -82,6 +86,7 @@ class LocalAiTests(unittest.TestCase):
         self.assertIn('5.67', response.json['reply'])
         self.assertNotIn('987.65', response.json['reply'])
         self.assertIn('alice@example.test', self.ask('What is my profile?').json['reply'])
+        self.assertIn('approved', self.ask('What is my account?').json['reply'])
 
     def test_reference_and_recent_orders_do_not_expose_other_customers(self):
         self.login(self.alice)
@@ -174,6 +179,95 @@ class LocalAiTests(unittest.TestCase):
         invalidate_cache()
         self.login(self.alice)
         self.assertIn('friendly bird', self.ask('Tell me about the mascot').json['reply'])
+
+    def test_wallet_prices_use_account_tier_and_disabled_networks(self):
+        db.session.add_all([
+            BundlePrice(owner_id=self.admin, network='MTN', volume='1GB',
+                        price_type='agent', price=Decimal('7.50'), is_active=True),
+            BundlePrice(owner_id=self.admin, network='MTN', volume='1GB',
+                        price_type='base', price=Decimal('5.00'), is_active=True),
+            BundlePrice(owner_id=self.admin, network='MTN', volume='2GB',
+                        price_type='agent', price=Decimal('9.00'), is_active=False),
+        ])
+        db.session.commit()
+        self.login(self.alice)
+        reply = self.ask('How much is MTN 1 GB?').json['reply']
+        self.assertIn('7.50', reply)
+        self.assertNotIn('5.00', reply)
+        self.assertIn('7.50', self.ask('price of MTN 1.0GB').json['reply'])
+        self.assertIn('No active', self.ask('price of MTN 2GB').json['reply'])
+        self.assertIn('bundle size', self.ask('MTN data prices').json['reply'])
+        subagent = User(username='subagent', email='subagent@example.test', password_hash='x',
+                        role='subagent', parent_id=self.alice)
+        db.session.add_all([
+            subagent,
+            BundlePrice(owner_id=self.alice, network='MTN', volume='1GB',
+                        price_type='subagent', price=Decimal('8.50'), is_active=True),
+        ])
+        db.session.commit()
+        self.login(subagent.id)
+        self.assertIn('8.50', self.ask('price of MTN 1GB').json['reply'])
+        self.login(self.alice)
+        SiteConfig.set('network_disabled_MTN', '1')
+        db.session.commit()
+        self.assertIn('disabled', self.ask('price of MTN 1GB').json['reply'])
+
+    def test_topups_withdrawals_and_tickets_are_user_scoped(self):
+        for user_id, suffix in ((self.alice, 'ALICE'), (self.bob, 'BOB')):
+            db.session.add(Transaction(
+                user_id=user_id, reference=f'TP{suffix}', network='TOPUP', volume='0',
+                recipient='private', amount=Decimal('12'), status='completed', price_type='topup'))
+            db.session.add(WithdrawalRequest(
+                user_id=user_id, amount=Decimal('25' if suffix == 'ALICE' else '999'), momo_number='0240000000',
+                momo_network='MTN', status='pending', note=f'private {suffix}'))
+            db.session.add(SupportTicket(user_id=user_id, subject=f'Ticket {suffix}', status='open'))
+        db.session.commit()
+        self.login(self.alice)
+        topups = self.ask('show my recent topups').json['reply']
+        self.assertIn('TPALICE', topups)
+        self.assertNotIn('TPBOB', topups)
+        withdrawals = self.ask('show my withdrawals').json['reply']
+        self.assertIn('25.00', withdrawals)
+        self.assertNotIn('999.00', withdrawals)
+        self.assertNotIn('0240000000', withdrawals)
+        self.assertNotIn('private', withdrawals)
+        tickets = self.ask('show my support tickets').json['reply']
+        self.assertIn('Ticket ALICE', tickets)
+        self.assertNotIn('Ticket BOB', tickets)
+        self.login(self.admin)
+        self.assertIn('shared wallet', self.ask('show my recent topups').json['reply'])
+
+    def test_storefront_data_is_scoped_to_its_owner(self):
+        for user_id, suffix in ((self.alice, 'ALICE'), (self.bob, 'BOB')):
+            application = StorefrontApplication(
+                owner_id=user_id, shop_name=suffix, requested_subdomain=suffix.lower(),
+                business_name=suffix, contact_name=suffix, contact_email=f'{suffix}@example.test',
+                contact_phone='0240000000', payment_mode='bdoz')
+            db.session.add(application)
+            db.session.flush()
+            shop = Storefront(application_id=application.id, owner_id=user_id, name=suffix,
+                              subdomain=suffix.lower(), payment_mode='bdoz', status='active')
+            db.session.add(shop)
+            db.session.flush()
+            db.session.add(StorefrontWallet(storefront_id=shop.id, balance=Decimal('20' if suffix == 'ALICE' else '99')))
+            db.session.add(StorefrontOrder(
+                storefront_id=shop.id, reference=f'SFO{suffix}123456', paystack_ref=f'PAY{suffix}',
+                network='MTN', volume='1GB', recipient='0240000000', amount=Decimal('7'),
+                charge_amount=Decimal('7'), cost=Decimal('6'), shop_earning=Decimal('1'),
+                status='pending'))
+        db.session.commit()
+        self.login(self.alice)
+        self.assertIn('20.00', self.ask('my storefront balance').json['reply'])
+        orders = self.ask('show my storefront orders').json['reply']
+        self.assertIn('SFOALICE123456', orders)
+        self.assertNotIn('SFOBOB123456', orders)
+        self.assertNotIn('0240000000', orders)
+        self.assertIn('No orders', self.ask('check SFOBOB123456').json['reply'])
+        self.assertIn('SFOALICE123456', self.ask('check SFOALICE123456').json['reply'])
+        alice = db.session.get(User, self.alice)
+        alice.is_approved = False
+        db.session.commit()
+        self.assertIn('No storefront', self.ask('my storefront balance').json['reply'])
 
     def test_missing_wallet_and_bad_input(self):
         self.login(self.admin)
