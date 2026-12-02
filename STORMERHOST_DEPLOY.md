@@ -105,9 +105,10 @@ Use only one `AI_PROVIDER` setting. A local-only response means the
 running application has not enabled a supported fallback. Check the deployed
 files and effective provider settings, then restart the app.
 
-Unanswered questions may be sent to the configured provider; account lookups
-and chat history are not sent. The provider may also rewrite built-in guides
-without receiving the user's question. Administrator-added guides stay local.
+Account lookups and chat history are not sent. Groq may receive eligible
+general questions along with a matching built-in guide. For privacy-filtered
+questions, only the built-in guide may be sent for rewriting. Google receives
+only the guide when rewriting it. Administrator-added guides stay local.
 The privacy filter cannot detect every sensitive message, so users must not
 enter sensitive information into questions sent to the provider.
 

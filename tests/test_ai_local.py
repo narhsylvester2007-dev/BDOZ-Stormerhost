@@ -115,7 +115,7 @@ class LocalAiTests(unittest.TestCase):
         self.login(self.admin)
         self.assertEqual('Please use the orders dashboard.', self.ask('Show my orders').json['reply'])
         self.assertEqual('Please use the orders dashboard.', self.ask('BDOZ_BBBB').json['reply'])
-        self.assertEqual('Please use the orders dashboard.', self.ask('order failed').json['reply'])
+        self.assertIn('failed', self.ask('order failed').json['reply'].lower())
 
     def test_order_filters_and_five_order_limit(self):
         for i in range(7):
@@ -209,6 +209,38 @@ class LocalAiTests(unittest.TestCase):
             self.assertEqual(response.json['reply'], 'I do not eat.')
             generate.assert_called_once_with('have you eaten')
             polish.assert_not_called()
+
+    def test_groq_general_questions_use_question_and_public_guide(self):
+        self.login(self.alice)
+        with patch('app.services.openai_service.AI_PROVIDER', 'groq'), \
+                patch('app.services.openai_service.ai_fallback_enabled', return_value=True), \
+                patch('app.services.openai_service.ai_answer_with_guide', return_value='Contact support.') as answer, \
+                patch('app.services.openai_service.ai_fallback_answer', return_value='Hello!') as general:
+            response = self.ask('How do I contact support?')
+            self.assertEqual(response.json['reply'], 'Contact support.')
+            question, title, content = answer.call_args.args
+            self.assertEqual(question, 'How do I contact support?')
+            self.assertIn('support', title.lower())
+            self.assertIn('/support', content)
+            self.assertEqual(self.ask('Hello!').json['reply'], 'Hello!')
+            general.assert_called_once_with('Hello!')
+            self.assertIn('12.34', self.ask('What is my wallet balance?').json['reply'])
+            self.assertEqual(answer.call_count, 1)
+            self.assertEqual(general.call_count, 1)
+
+    def test_generic_failed_order_uses_public_guide_not_private_question(self):
+        self.login(self.admin)
+        with patch('app.services.openai_service.AI_PROVIDER', 'groq'), \
+                patch('app.services.openai_service.ai_fallback_enabled', return_value=True), \
+                patch('app.services.openai_service.ai_polish_guide', return_value='Check the order dashboard.') as polish, \
+                patch('app.services.openai_service.ai_answer_with_guide') as answer:
+            self.assertEqual(self.ask('order failed').json['reply'], 'Check the order dashboard.')
+            title, content = polish.call_args.args
+            self.assertIn('order', title.lower())
+            self.assertIn('failed', content.lower())
+            answer.assert_not_called()
+            self.assertEqual(self.ask('show my failed orders').json['reply'], 'Please use the orders dashboard.')
+            self.assertEqual(polish.call_count, 1)
 
     def test_ai_fallback_only_for_unanswered_nonprivate_questions(self):
         self.login(self.alice)
@@ -330,16 +362,22 @@ class LocalAiTests(unittest.TestCase):
             with patch('app.routes.ai.search', return_value=[]):
                 self.assertIn('privacy', self.ask('My private situation is complicated').json['reply'])
             self.assertEqual(fake.chat.completions.create.call_count, 1)
+            self.assertEqual(self.ask('How do I contact support?').json['reply'], 'Accra.')
+            guide_request = fake.chat.completions.create.call_args.kwargs['messages'][1]['content']
+            self.assertIn('Question: How do I contact support?', guide_request)
+            self.assertIn('Guide:', guide_request)
+            self.assertNotIn('12.34', guide_request)
+            self.assertNotIn('alice@example.test', guide_request)
             self.assertEqual(self.ask('How do I top up a wallet?').json['reply'], 'Accra.')
             guide_request = fake.chat.completions.create.call_args.kwargs['messages'][1]['content']
             self.assertIn('Top up your BDOZ account wallet', guide_request)
             self.assertNotIn('How do I top up a wallet?', guide_request)
-            self.assertEqual(fake.chat.completions.create.call_count, 2)
+            self.assertEqual(fake.chat.completions.create.call_count, 3)
             with patch.object(openai_service, 'GROQ_BASE_URL', 'https://other.example'):
                 self.assertEqual(self.ask('What is the capital of Ghana?').status_code, 503)
             with patch.object(openai_service, 'GROQ_API_KEY', ''):
                 self.assertEqual(self.ask('What is the capital of Ghana?').status_code, 503)
-            self.assertEqual(fake.chat.completions.create.call_count, 2)
+            self.assertEqual(fake.chat.completions.create.call_count, 3)
 
     def test_admin_guides_are_searchable(self):
         db.session.add(KnowledgeBase(

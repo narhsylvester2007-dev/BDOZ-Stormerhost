@@ -326,6 +326,9 @@ def _account_answer(message, action, user):
             reply += '\nAdmin purchases may use the shared first-admin wallet; this shows only your personal wallet.'
         return reply
 
+    if not action and re.fullmatch(r'(?:(?:an?|the)\s+)?order\s+failed[.!?]*', text):
+        return None
+
     order_intent = (action in ('check_failed_orders', 'check_pending_orders') or (
         re.search(r'\b(order|orders|transaction|transactions|delivery|deliveries)\b', text)
         and re.search(r'\b(my|mine|recent|latest|show|list|pending|active|failed|processing|'
@@ -403,8 +406,16 @@ def api():
     if not _check_rate_limit(current_user.id):
         return jsonify({'error': 'Too many requests. Please wait a minute.'}), 429
     try:
+        from app.services.openai_service import (
+            AI_PROVIDER, AIFallbackError, ai_answer_with_guide, ai_fallback_answer,
+            ai_fallback_enabled, ai_polish_guide,
+        )
         original_message = message
         message = _normalize_question(message)
+        groq_general = (
+            not action and AI_PROVIDER == 'groq' and ai_fallback_enabled()
+            and not _private_question(original_message)
+        )
         follow_up = re.fullmatch(r'(?:what about|and|how about)?\s*(\d+(?:\.\d+)?)\s*gb\??', message, re.IGNORECASE)
         price_context = session.get('ai_price_context')
         if (follow_up and isinstance(price_context, dict)
@@ -419,12 +430,12 @@ def api():
                 session['ai_price_context'] = {'user_id': current_user.id, 'network': network}
             else:
                 session.pop('ai_price_context', None)
-        if not action and re.fullmatch(
+        if not groq_general and not action and re.fullmatch(
             r'(?:hi|hello|hey|good\s+(?:morning|afternoon|evening))(?:\s+there)?[\s!.,]*',
             message, re.IGNORECASE
         ):
             answer = 'Hello! How can I help you with BDOZ today?'
-        elif not action and re.fullmatch(
+        elif not groq_general and not action and re.fullmatch(
             r"(?:(?:i\s+)?(?:just\s+joined|joined\s+today)|"
             r"(?:i(?:'m|\s+am)\s+)?new\s+(?:here|to\s+bdoz))[\s!.,]*",
             message, re.IGNORECASE
@@ -439,15 +450,15 @@ def api():
         source_guide = None
         if answer is None:
             guides = search(message, limit=1)
-            from app.services.openai_service import (
-                AIFallbackError, ai_fallback_answer, ai_fallback_enabled, ai_polish_guide,
-            )
             if guides:
                 guide = guides[0]
                 original_guide = f'{guide.title}\n{guide.content}'
                 if ai_fallback_enabled() and getattr(guide, 'is_builtin', False):
                     try:
-                        answer = ai_polish_guide(guide.title, guide.content)
+                        if groq_general:
+                            answer = ai_answer_with_guide(original_message, guide.title, guide.content)
+                        else:
+                            answer = ai_polish_guide(guide.title, guide.content)
                         source_guide = {'title': guide.title, 'content': guide.content}
                     except AIFallbackError as exc:
                         logger.warning('AI guide rewriting unavailable: %s', exc)

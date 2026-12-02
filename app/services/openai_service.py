@@ -108,6 +108,18 @@ def ai_polish_guide(title, content):
         {'role': 'user', 'content': f'Guide: {title}\n{content}'},
     ])
 
+
+def ai_answer_with_guide(question, title, content):
+    return _fallback_completion([
+        {'role': 'system', 'content': (
+            'Answer the question concisely. If it is about BDOZ, use only facts in the '
+            'supplied guide; do not invent policies, prices, actions or account information. '
+            'If the guide is unrelated, answer general questions without relying on it. '
+            'For unknown BDOZ details, direct the user to the dashboard or support.'
+        )},
+        {'role': 'user', 'content': f'Question: {question}\nGuide: {title}\n{content}'},
+    ])
+
 SYSTEM_PROMPT = """\
 You are the AI assistant for Best Data Offer Zone (BDOZ), a platform that sells mobile data bundles and handles wallet withdrawals in Ghana.
 
