@@ -1,4 +1,4 @@
-"""Local, read-only BDOZ assistant."""
+"""BDOZ assistant with local account lookups and optional Google fallback."""
 import logging
 import re
 from datetime import datetime
@@ -26,6 +26,24 @@ _SPELLING_TERMS = (
     'ticket', 'password', 'account', 'bundle', 'price', 'earnings',
 )
 _SPELLING_ALIASES = {'withdrawl': 'withdrawal'}
+
+
+def _private_question(message):
+    return bool(
+        re.search(r'[\r\n`{};=]', message)
+        or re.search(r'\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b', message, re.IGNORECASE)
+        or re.search(r'\+?\d[\d ()-]{6,}\d', message)
+        or re.search(r'\b(?:sk-[a-z0-9_-]{8,}|AIza[a-z0-9_-]{20,}|Bearer\s+\S+|eyJ[a-z0-9_-]{20,})',
+                     message, re.IGNORECASE)
+        or re.search(
+            r'\b(my|mine|personal|private|password|passcode|otp|pin|secret|token|'
+            r'api.?key|credential|phone|mobile|email|address|identity|passport|'
+            r'bank|card|account|wallet|balance|order|transaction|payment|top.?up|'
+            r'deposit|withdrawal|withdraw|reference|receipt|code|script|source)\b',
+            message, re.IGNORECASE,
+        )
+        or re.search(r'\b(?:BDOZ_|TOPUP[_-]|SFO|SFB|SFT)[A-Z0-9]{4,}\b', message, re.IGNORECASE)
+    )
 
 
 def _normalize_question(message):
@@ -412,14 +430,32 @@ def api():
             answer = _database_answer(message, current_user) if not action else None
         if answer is None:
             answer = _account_answer(message, action, current_user)
+        unanswered = False
         if answer is None:
             guides = search(message, limit=1)
-            answer = (f'Related BDOZ guide: {guides[0].title}\n{guides[0].content}' if guides else
-                      'I could not find an answer in the local guides. I can help with '
-                      'supported BDOZ features and account questions, but I cannot answer '
-                      'general knowledge questions. For site help, contact support at /support.')
+            if guides:
+                answer = f'Related BDOZ guide: {guides[0].title}\n{guides[0].content}'
+            else:
+                unanswered = True
+                from app.services.openai_service import (
+                    GoogleFallbackError, google_fallback_answer, google_fallback_enabled,
+                )
+                if google_fallback_enabled() and _private_question(original_message):
+                    answer = ('I could not find a local answer. For privacy, do not include personal, '
+                              'account or payment details in general questions. For account help, '
+                              'use the dashboard or contact support at /support.')
+                elif google_fallback_enabled():
+                    try:
+                        answer = google_fallback_answer(original_message)
+                    except GoogleFallbackError as exc:
+                        logger.warning('Google AI fallback unavailable: %s', exc)
+                        return jsonify({'error': 'Google AI is temporarily unavailable. Please try again later.'}), 503
+                else:
+                    answer = ('I could not find an answer in the local guides. I can help with '
+                              'supported BDOZ features and account questions, but I cannot answer '
+                              'general knowledge questions. For site help, contact support at /support.')
         token = feedback_token(original_message, f'user:{current_user.id}',
-                               answer.startswith('I could not find an answer')) if original_message else None
+                               unanswered) if original_message else None
         response = jsonify({'reply': answer, 'feedback_token': token})
         response.headers['Cache-Control'] = 'no-store'
         return response

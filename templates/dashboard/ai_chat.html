@@ -5,7 +5,7 @@
     <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
       <div>
         <h1 class="text-xl font-bold text-slate-800">AI Assistant</h1>
-        <p class="text-xs text-slate-500">Ask about your wallet, orders, top-ups, withdrawals, support tickets, shop, or bundle prices. Answers are local and read-only; general knowledge is limited.</p>
+        <p class="text-xs text-slate-500">Ask about BDOZ or general topics. Account lookups are read-only.</p>
       </div>
       <button id="chatClear" type="button" class="px-3 py-1.5 bg-slate-100 text-slate-600 text-xs font-semibold rounded-lg">Clear chat</button>
     </div>
@@ -16,6 +16,7 @@
         <button type="submit" class="px-5 py-3 bg-blue-600 text-white text-sm font-bold rounded-xl">Send</button>
       </form>
       <p id="chatError" role="alert" hidden class="text-xs text-red-600 mt-2"></p>
+      <p class="text-xs text-slate-500 mt-2">When enabled, unanswered questions may be sent to Google. Do not include private or sensitive information.</p>
       <p class="text-xs text-slate-500 mt-2">Need human help? <a class="text-blue-600 underline" href="{{ url_for('support.index') }}">Open a support ticket form</a>. A ticket is sent only when you submit it.</p>
     </div>
   </div>

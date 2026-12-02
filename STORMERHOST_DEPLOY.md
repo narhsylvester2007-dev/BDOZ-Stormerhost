@@ -86,6 +86,21 @@ Important:
 - Use the `mysql+pymysql://` scheme (not `postgresql://`).
 - Never commit the real `.env` to a public repo.
 
+### Enable Google AI fallback
+
+For generated answers when the local assistant cannot answer, configure
+`AI_PROVIDER=google`, `GOOGLE_API_KEY`, and `GOOGLE_MODEL` in the server's
+existing `.env`. Set `GOOGLE_BASE_URL` to
+`https://generativelanguage.googleapis.com/v1beta/openai` if needed. Use a
+Gemini model available to your API key. Alternatively, the same endpoint can
+be configured as `OPENAI_BASE_URL` with `AI_PROVIDER=openai`, `OPENAI_API_KEY`,
+and `OPENAI_MODEL`. Restart the app after changes. Never send or commit API
+keys.
+
+Unanswered questions may be sent to Google; account lookups and chat history
+are not sent. The privacy filter cannot detect every sensitive message, so
+users must not enter sensitive information into questions sent to Google.
+
 ### Storefront audit Unicode repair
 
 The application uses `utf8mb4` for PyMySQL connections and creates the

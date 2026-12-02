@@ -2,7 +2,7 @@ import os
 import unittest
 from datetime import datetime, timedelta
 from decimal import Decimal
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from app import create_app, db
 from app.models import (
@@ -55,6 +55,9 @@ class LocalAiTests(unittest.TestCase):
         db.session.commit()
         self.client = self.app.test_client()
         _ai_rate_cache.clear()
+        self.provider_patch = patch('app.services.openai_service.google_fallback_enabled', return_value=False)
+        self.provider_patch.start()
+        self.addCleanup(self.provider_patch.stop)
 
     def tearDown(self):
         db.session.remove()
@@ -183,6 +186,65 @@ class LocalAiTests(unittest.TestCase):
         for question in ('How do I buy a house?', 'What is the capital of Ghana?'):
             with self.subTest(question=question):
                 self.assertIn('could not find an answer', self.ask(question).json['reply'])
+
+    def test_google_fallback_only_for_unanswered_nonprivate_questions(self):
+        self.login(self.alice)
+        with patch('app.services.openai_service.google_fallback_enabled', return_value=True), \
+                patch('app.services.openai_service.google_fallback_answer', return_value='Accra.') as generate:
+            self.assertIn('12.34', self.ask('What is my wallet balance?').json['reply'])
+            self.assertIn('Related BDOZ guide', self.ask('How do I top up a wallet?').json['reply'])
+            generate.assert_not_called()
+            generated = self.ask('What is the capital of Ghana?')
+            self.assertEqual(generated.json['reply'], 'Accra.')
+            generate.assert_called_once_with('What is the capital of Ghana?')
+            self.assertEqual(self.client.post('/ai-chat/feedback', json={
+                'token': generated.json['feedback_token'], 'rating': 'helpful', 'share_question': False,
+            }).status_code, 200)
+            self.assertTrue(AssistantFeedback.query.one().unanswered)
+            for message in ('My private situation is complicated', 'Contact me at user@example.test',
+                            'Tell me about 0240000000', 'Explain this code: print(1)',
+                            'What is sk-abcdefghijklmnop?'):
+                with self.subTest(message=message):
+                    with patch('app.routes.ai.search', return_value=[]):
+                        self.assertIn('privacy', self.ask(message).json['reply'])
+            self.assertEqual(generate.call_count, 1)
+
+    def test_google_fallback_failure_is_explicit(self):
+        from app.services.openai_service import GoogleFallbackError
+        self.login(self.alice)
+        with patch('app.services.openai_service.google_fallback_enabled', return_value=True), \
+                patch('app.services.openai_service.google_fallback_answer',
+                      side_effect=GoogleFallbackError('not configured')):
+            response = self.ask('What is the capital of Ghana?')
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('temporarily unavailable', response.json['error'])
+
+    def test_google_fallback_sends_only_question_and_requires_google_endpoint(self):
+        from types import SimpleNamespace
+        from app.services import openai_service
+        self.provider_patch.stop()
+        fake = MagicMock()
+        fake.with_options.return_value = fake
+        fake.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content='Accra.'))])
+        with patch.multiple(openai_service, AI_PROVIDER='google', GOOGLE_API_KEY='test-key',
+                            GOOGLE_MODEL='test-model',
+                            GOOGLE_BASE_URL='https://generativelanguage.googleapis.com/v1beta/openai',
+                            client=fake):
+            self.assertEqual(openai_service.google_fallback_answer('Capital of Ghana?'), 'Accra.')
+            arguments = fake.chat.completions.create.call_args.kwargs
+            self.assertEqual(arguments['messages'][1], {'role': 'user', 'content': 'Capital of Ghana?'})
+            self.assertEqual(len(arguments['messages']), 2)
+            with patch.object(openai_service, 'GOOGLE_BASE_URL', 'https://other.example'):
+                with self.assertRaises(openai_service.GoogleFallbackError):
+                    openai_service.google_fallback_answer('Capital of Ghana?')
+            self.assertEqual(fake.chat.completions.create.call_count, 1)
+        with patch.multiple(openai_service, AI_PROVIDER='openai', OPENAI_API_KEY='test-key',
+                            OPENAI_MODEL='test-model',
+                            OPENAI_BASE_URL='https://generativelanguage.googleapis.com/v1beta/openai/',
+                            client=fake):
+            self.assertTrue(openai_service.google_fallback_enabled())
+            self.assertEqual(openai_service.google_fallback_answer('Capital of Ghana?'), 'Accra.')
 
     def test_admin_guides_are_searchable(self):
         db.session.add(KnowledgeBase(

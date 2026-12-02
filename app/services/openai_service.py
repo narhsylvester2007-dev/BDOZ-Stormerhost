@@ -22,7 +22,7 @@ OPENROUTER_BASE_URL = os.environ.get('OPENROUTER_BASE_URL', 'https://openrouter.
 
 GOOGLE_API_KEY = os.environ.get('GOOGLE_API_KEY', '')
 GOOGLE_MODEL = os.environ.get('GOOGLE_MODEL', 'gemini-2.0-flash')
-GOOGLE_BASE_URL = os.environ.get('GOOGLE_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai')
+GOOGLE_BASE_URL = os.environ.get('GOOGLE_BASE_URL', '').strip() or 'https://generativelanguage.googleapis.com/v1beta/openai'
 
 client = None
 current_model = OPENAI_MODEL
@@ -40,6 +40,52 @@ elif AI_PROVIDER == 'google' and GOOGLE_API_KEY:
 elif OPENAI_API_KEY:
     client = OpenAI(api_key=OPENAI_API_KEY, base_url=OPENAI_BASE_URL)
     current_model = OPENAI_MODEL
+
+_GOOGLE_OPENAI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai'
+
+
+class GoogleFallbackError(Exception):
+    pass
+
+
+def google_fallback_enabled():
+    return AI_PROVIDER == 'google' or (
+        AI_PROVIDER == 'openai' and OPENAI_BASE_URL.rstrip('/') == _GOOGLE_OPENAI_URL
+    )
+
+
+def google_fallback_answer(question):
+    if not google_fallback_enabled():
+        raise GoogleFallbackError('Google AI is not enabled.')
+    if AI_PROVIDER == 'google':
+        key, base_url, model = GOOGLE_API_KEY, GOOGLE_BASE_URL, GOOGLE_MODEL
+    else:
+        key, base_url, model = OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_MODEL
+    if not key or base_url.rstrip('/') != _GOOGLE_OPENAI_URL or not model or not client:
+        raise GoogleFallbackError('Google AI is not configured correctly.')
+
+    try:
+        response = client.with_options(timeout=15.0, max_retries=0).chat.completions.create(
+            model=model,
+            messages=[
+                {'role': 'system', 'content': (
+                    'Answer general questions concisely. You have no access to BDOZ account data, '
+                    'current site policies, prices, fees, payment status or order status. '
+                    'Do not invent BDOZ-specific facts or claim to perform actions. '
+                    'For unknown BDOZ details, direct the user to the dashboard or support.'
+                )},
+                {'role': 'user', 'content': question},
+            ],
+        )
+    except Exception as exc:
+        logger.warning('Google AI request failed: %s', type(exc).__name__)
+        raise GoogleFallbackError('Google AI is temporarily unavailable.') from exc
+    if not response.choices or not isinstance(response.choices[0].message.content, str):
+        raise GoogleFallbackError('Google AI returned no answer.')
+    answer = response.choices[0].message.content.strip()
+    if not answer:
+        raise GoogleFallbackError('Google AI returned no answer.')
+    return answer
 
 SYSTEM_PROMPT = """\
 You are the AI assistant for Best Data Offer Zone (BDOZ), a platform that sells mobile data bundles and handles wallet withdrawals in Ghana.
