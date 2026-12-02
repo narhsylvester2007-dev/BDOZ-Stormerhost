@@ -426,6 +426,13 @@ def api():
             message, re.IGNORECASE
         ):
             answer = 'Hello! How can I help you with BDOZ today?'
+        elif not action and re.fullmatch(
+            r"(?:(?:i\s+)?(?:just\s+joined|joined\s+today)|"
+            r"(?:i(?:'m|\s+am)\s+)?new\s+(?:here|to\s+bdoz))[\s!.,]*",
+            message, re.IGNORECASE
+        ):
+            answer = ('Welcome to BDOZ! You can explore the dashboard, top up your wallet, '
+                      'and ask me about using the site. What would you like help with?')
         else:
             answer = _database_answer(message, current_user) if not action else None
         if answer is None:

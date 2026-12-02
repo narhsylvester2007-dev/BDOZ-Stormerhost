@@ -97,6 +97,11 @@ be configured as `OPENAI_BASE_URL` with `AI_PROVIDER=openai`, `OPENAI_API_KEY`,
 and `OPENAI_MODEL`. Restart the app after changes. Never send or commit API
 keys.
 
+Replace the `AI_PROVIDER=groq` example above with the chosen provider; do not
+add conflicting duplicate provider settings. A local-only response means the
+running application has not enabled the Google fallback. Check the deployed
+files and effective provider settings, then restart the app.
+
 Unanswered questions may be sent to Google; account lookups and chat history
 are not sent. Google may also rewrite built-in guides without receiving the
 user's question. Administrator-added guides stay local. The privacy filter

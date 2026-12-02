@@ -160,6 +160,15 @@ class LocalAiTests(unittest.TestCase):
                 self.assertNotIn('could not find', reply)
         self.assertIn('12.34', self.ask('Hey, what is my wallet balance?').json['reply'])
 
+    def test_new_user_welcome_does_not_override_account_questions(self):
+        self.login(self.alice)
+        for message in ('I just joined', 'Just joined!', "I'm new here", 'I am new to BDOZ'):
+            with self.subTest(message=message):
+                reply = self.ask(message).json['reply']
+                self.assertIn('Welcome to BDOZ', reply)
+                self.assertIn('dashboard', reply)
+        self.assertIn('12.34', self.ask('I just joined, what is my wallet balance?').json['reply'])
+
     def test_expanded_guides_and_account_intent(self):
         self.login(self.alice)
         cases = (
