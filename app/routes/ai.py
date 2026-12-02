@@ -1,4 +1,4 @@
-"""BDOZ assistant with local account lookups and optional Google fallback."""
+"""BDOZ assistant with local account lookups and optional AI fallback."""
 import logging
 import re
 from datetime import datetime
@@ -442,32 +442,32 @@ def api():
         if answer is None:
             guides = search(message, limit=1)
             from app.services.openai_service import (
-                GoogleFallbackError, google_fallback_answer, google_fallback_enabled, google_polish_guide,
+                AIFallbackError, ai_fallback_answer, ai_fallback_enabled, ai_polish_guide,
             )
             if guides:
                 guide = guides[0]
                 original_guide = f'{guide.title}\n{guide.content}'
-                if google_fallback_enabled() and getattr(guide, 'is_builtin', False):
+                if ai_fallback_enabled() and getattr(guide, 'is_builtin', False):
                     try:
-                        answer = google_polish_guide(guide.title, guide.content)
+                        answer = ai_polish_guide(guide.title, guide.content)
                         source_guide = {'title': guide.title, 'content': guide.content}
-                    except GoogleFallbackError as exc:
-                        logger.warning('Google AI guide rewriting unavailable: %s', exc)
+                    except AIFallbackError as exc:
+                        logger.warning('AI guide rewriting unavailable: %s', exc)
                         answer = 'AI rewriting is unavailable; showing the original guide.\n\n' + original_guide
                 else:
                     answer = original_guide
             else:
                 unanswered = True
-                if google_fallback_enabled() and _private_question(original_message):
+                if ai_fallback_enabled() and _private_question(original_message):
                     answer = ('I could not find a local answer. For privacy, do not include personal, '
                               'account or payment details in general questions. For account help, '
                               'use the dashboard or contact support at /support.')
-                elif google_fallback_enabled():
+                elif ai_fallback_enabled():
                     try:
-                        answer = google_fallback_answer(original_message)
-                    except GoogleFallbackError as exc:
-                        logger.warning('Google AI fallback unavailable: %s', exc)
-                        return jsonify({'error': 'Google AI is temporarily unavailable. Please try again later.'}), 503
+                        answer = ai_fallback_answer(original_message)
+                    except AIFallbackError as exc:
+                        logger.warning('AI fallback unavailable: %s', exc)
+                        return jsonify({'error': 'AI is temporarily unavailable. Please try again later.'}), 503
                 else:
                     answer = ('I could not find an answer in the local guides. I can help with '
                               'supported BDOZ features and account questions, but I cannot answer '

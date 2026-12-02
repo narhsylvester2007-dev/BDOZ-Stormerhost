@@ -42,27 +42,33 @@ elif OPENAI_API_KEY:
     current_model = OPENAI_MODEL
 
 _GOOGLE_OPENAI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai'
+_GROQ_OPENAI_URL = 'https://api.groq.com/openai/v1'
 
 
-class GoogleFallbackError(Exception):
+class AIFallbackError(Exception):
     pass
 
 
-def google_fallback_enabled():
-    return AI_PROVIDER == 'google' or (
+def ai_fallback_enabled():
+    return AI_PROVIDER in ('google', 'groq') or (
         AI_PROVIDER == 'openai' and OPENAI_BASE_URL.rstrip('/') == _GOOGLE_OPENAI_URL
     )
 
 
-def _google_completion(messages):
-    if not google_fallback_enabled():
-        raise GoogleFallbackError('Google AI is not enabled.')
+def _fallback_completion(messages):
+    if not ai_fallback_enabled():
+        raise AIFallbackError('AI fallback is not enabled.')
     if AI_PROVIDER == 'google':
         key, base_url, model = GOOGLE_API_KEY, GOOGLE_BASE_URL, GOOGLE_MODEL
+        expected_url = _GOOGLE_OPENAI_URL
+    elif AI_PROVIDER == 'groq':
+        key, base_url, model = GROQ_API_KEY, GROQ_BASE_URL, GROQ_MODEL
+        expected_url = _GROQ_OPENAI_URL
     else:
         key, base_url, model = OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_MODEL
-    if not key or base_url.rstrip('/') != _GOOGLE_OPENAI_URL or not model or not client:
-        raise GoogleFallbackError('Google AI is not configured correctly.')
+        expected_url = _GOOGLE_OPENAI_URL
+    if not key or base_url.rstrip('/') != expected_url or not model or not client:
+        raise AIFallbackError('AI fallback is not configured correctly.')
 
     try:
         response = client.with_options(timeout=15.0, max_retries=0).chat.completions.create(
@@ -70,18 +76,18 @@ def _google_completion(messages):
             messages=messages,
         )
     except Exception as exc:
-        logger.warning('Google AI request failed: %s', type(exc).__name__)
-        raise GoogleFallbackError('Google AI is temporarily unavailable.') from exc
+        logger.warning('AI fallback request failed: %s', type(exc).__name__)
+        raise AIFallbackError('AI fallback is temporarily unavailable.') from exc
     if not response.choices or not isinstance(response.choices[0].message.content, str):
-        raise GoogleFallbackError('Google AI returned no answer.')
+        raise AIFallbackError('AI fallback returned no answer.')
     answer = response.choices[0].message.content.strip()
     if not answer:
-        raise GoogleFallbackError('Google AI returned no answer.')
+        raise AIFallbackError('AI fallback returned no answer.')
     return answer
 
 
-def google_fallback_answer(question):
-    return _google_completion([
+def ai_fallback_answer(question):
+    return _fallback_completion([
         {'role': 'system', 'content': (
             'Answer general questions concisely. You have no access to BDOZ account data, '
             'current site policies, prices, fees, payment status or order status. '
@@ -92,8 +98,8 @@ def google_fallback_answer(question):
     ])
 
 
-def google_polish_guide(title, content):
-    return _google_completion([
+def ai_polish_guide(title, content):
+    return _fallback_completion([
         {'role': 'system', 'content': (
             'Rewrite the supplied BDOZ guide clearly and concisely. Use only its facts. '
             'Preserve all conditions, warnings, numbers, and paths exactly. '

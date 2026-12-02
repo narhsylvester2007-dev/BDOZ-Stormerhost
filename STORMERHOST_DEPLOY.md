@@ -86,27 +86,30 @@ Important:
 - Use the `mysql+pymysql://` scheme (not `postgresql://`).
 - Never commit the real `.env` to a public repo.
 
-### Enable Google AI fallback
+### Enable AI fallback
 
-For generated answers when the local assistant cannot answer, configure
-`AI_PROVIDER=google`, `GOOGLE_API_KEY`, and `GOOGLE_MODEL` in the server's
-existing `.env`. Set `GOOGLE_BASE_URL` to
+For Groq-generated answers when the local assistant cannot answer, configure
+`AI_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL`, and
+`GROQ_BASE_URL=https://api.groq.com/openai/v1` in the server's existing
+`.env`. Choose a Groq model available to your API key.
+
+Alternatively, configure `AI_PROVIDER=google`, `GOOGLE_API_KEY`, and
+`GOOGLE_MODEL` for Gemini. Set `GOOGLE_BASE_URL` to
 `https://generativelanguage.googleapis.com/v1beta/openai` if needed. Use a
 Gemini model available to your API key. Alternatively, the same endpoint can
 be configured as `OPENAI_BASE_URL` with `AI_PROVIDER=openai`, `OPENAI_API_KEY`,
 and `OPENAI_MODEL`. Restart the app after changes. Never send or commit API
 keys.
 
-Replace the `AI_PROVIDER=groq` example above with the chosen provider; do not
-add conflicting duplicate provider settings. A local-only response means the
-running application has not enabled the Google fallback. Check the deployed
+Use only one `AI_PROVIDER` setting. A local-only response means the
+running application has not enabled a supported fallback. Check the deployed
 files and effective provider settings, then restart the app.
 
-Unanswered questions may be sent to Google; account lookups and chat history
-are not sent. Google may also rewrite built-in guides without receiving the
-user's question. Administrator-added guides stay local. The privacy filter
-cannot detect every sensitive message, so users must not enter sensitive
-information into questions sent to Google.
+Unanswered questions may be sent to the configured provider; account lookups
+and chat history are not sent. The provider may also rewrite built-in guides
+without receiving the user's question. Administrator-added guides stay local.
+The privacy filter cannot detect every sensitive message, so users must not
+enter sensitive information into questions sent to the provider.
 
 ### Storefront audit Unicode repair
 
