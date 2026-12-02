@@ -54,6 +54,7 @@
           ? item.text.replace(/^AI-polished BDOZ guide:\n/, '')
             .replace(/(^|AI rewriting is unavailable; showing the original guide\.\n\n)Related BDOZ guide: /, '$1')
             .replace(/\nStorefront prepaid funds and earnings are separate\.$/, '')
+            .replace(/^Personal order lookup is unavailable for administrator accounts because some administrator transactions use a shared account\. Use the orders dashboard\.$/, 'Please use the orders dashboard.')
           : item.text;
         text.textContent = (item.who === 'me' ? 'You: ' : 'Assistant: ') + content;
         row.appendChild(text);

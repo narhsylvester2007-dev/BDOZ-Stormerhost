@@ -288,8 +288,7 @@ def _account_answer(message, action, user):
                           r'PMUB_[A-Z0-9]+)\b', message, re.IGNORECASE)
     if reference:
         if user.role == 'admin':
-            return ('Personal order lookup is unavailable for administrator accounts because '
-                    'some administrator transactions use a shared account. Use the orders dashboard.')
+            return 'Please use the orders dashboard.'
         order = _own_orders(user.id).filter(Transaction.reference == reference.group().upper()).first()
         if not order:
             return 'That order was not found in your personal BDOZ orders. Check the reference or contact support.'
@@ -334,8 +333,7 @@ def _account_answer(message, action, user):
     ))
     if order_intent:
         if user.role == 'admin':
-            return ('Personal order lookup is unavailable for administrator accounts because '
-                    'some administrator transactions use a shared account. Use the orders dashboard.')
+            return 'Please use the orders dashboard.'
         query = _own_orders(user.id)
         if action == 'check_failed_orders' or re.search(r'\b(failed|failure)\b', text):
             query = query.filter(Transaction.status == 'failed')

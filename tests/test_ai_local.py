@@ -113,8 +113,9 @@ class LocalAiTests(unittest.TestCase):
 
     def test_admin_shared_orders_are_not_shown(self):
         self.login(self.admin)
-        self.assertIn('shared account', self.ask('Show my orders').json['reply'])
-        self.assertIn('shared account', self.ask('BDOZ_BBBB').json['reply'])
+        self.assertEqual('Please use the orders dashboard.', self.ask('Show my orders').json['reply'])
+        self.assertEqual('Please use the orders dashboard.', self.ask('BDOZ_BBBB').json['reply'])
+        self.assertEqual('Please use the orders dashboard.', self.ask('order failed').json['reply'])
 
     def test_order_filters_and_five_order_limit(self):
         for i in range(7):
