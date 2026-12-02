@@ -146,6 +146,15 @@ class LocalAiTests(unittest.TestCase):
         self.assertEqual(Transaction.query.count(), original_count)
         self.assertEqual(Wallet.query.filter_by(user_id=self.alice).first().balance, original_wallet)
 
+    def test_greetings_do_not_override_account_questions(self):
+        self.login(self.alice)
+        for greeting in ('hey', 'Hello!', 'GOOD MORNING'):
+            with self.subTest(greeting=greeting):
+                reply = self.ask(greeting).json['reply']
+                self.assertIn('Hello', reply)
+                self.assertNotIn('could not find', reply)
+        self.assertIn('12.34', self.ask('Hey, what is my wallet balance?').json['reply'])
+
     def test_expanded_guides_and_account_intent(self):
         self.login(self.alice)
         cases = (

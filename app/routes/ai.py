@@ -403,7 +403,13 @@ def api():
                 session['ai_price_context'] = {'user_id': current_user.id, 'network': network}
             else:
                 session.pop('ai_price_context', None)
-        answer = _database_answer(message, current_user) if not action else None
+        if not action and re.fullmatch(
+            r'(?:hi|hello|hey|good\s+(?:morning|afternoon|evening))(?:\s+there)?[\s!.,]*',
+            message, re.IGNORECASE
+        ):
+            answer = 'Hello! How can I help you with BDOZ today?'
+        else:
+            answer = _database_answer(message, current_user) if not action else None
         if answer is None:
             answer = _account_answer(message, action, current_user)
         if answer is None:
