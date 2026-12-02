@@ -16,12 +16,12 @@
         <button type="submit" class="px-5 py-3 bg-blue-600 text-white text-sm font-bold rounded-xl">Send</button>
       </form>
       <p id="chatError" role="alert" hidden class="text-xs text-red-600 mt-2"></p>
-      <p class="text-xs text-slate-500 mt-2">When enabled, unanswered questions may be sent to Google. Do not include private or sensitive information.</p>
+      <p class="text-xs text-slate-500 mt-2">When enabled, built-in guides and some unanswered questions may be sent to Google. Do not include private or sensitive information.</p>
       <p class="text-xs text-slate-500 mt-2">Need human help? <a class="text-blue-600 underline" href="{{ url_for('support.index') }}">Open a support ticket form</a>. A ticket is sent only when you submit it.</p>
     </div>
   </div>
 </div>
-<script src="{{ url_for('static', filename='js/local-assistant.js', v=2) }}"></script>
+<script src="{{ url_for('static', filename='js/local-assistant.js', v=3) }}"></script>
 <script>
 initLocalAssistant({
   form: 'chatForm', log: 'chatMessages', error: 'chatError', clear: 'chatClear',

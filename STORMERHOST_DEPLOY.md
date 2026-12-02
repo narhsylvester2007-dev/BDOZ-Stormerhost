@@ -98,8 +98,10 @@ and `OPENAI_MODEL`. Restart the app after changes. Never send or commit API
 keys.
 
 Unanswered questions may be sent to Google; account lookups and chat history
-are not sent. The privacy filter cannot detect every sensitive message, so
-users must not enter sensitive information into questions sent to Google.
+are not sent. Google may also rewrite built-in guides without receiving the
+user's question. Administrator-added guides stay local. The privacy filter
+cannot detect every sensitive message, so users must not enter sensitive
+information into questions sent to Google.
 
 ### Storefront audit Unicode repair
 

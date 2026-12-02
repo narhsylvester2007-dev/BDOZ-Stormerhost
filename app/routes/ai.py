@@ -431,15 +431,27 @@ def api():
         if answer is None:
             answer = _account_answer(message, action, current_user)
         unanswered = False
+        source_guide = None
         if answer is None:
             guides = search(message, limit=1)
+            from app.services.openai_service import (
+                GoogleFallbackError, google_fallback_answer, google_fallback_enabled, google_polish_guide,
+            )
             if guides:
-                answer = f'Related BDOZ guide: {guides[0].title}\n{guides[0].content}'
+                guide = guides[0]
+                original_guide = f'Related BDOZ guide: {guide.title}\n{guide.content}'
+                if google_fallback_enabled() and getattr(guide, 'is_builtin', False):
+                    try:
+                        polished = google_polish_guide(guide.title, guide.content)
+                        answer = f'AI-polished BDOZ guide:\n{polished}'
+                        source_guide = {'title': guide.title, 'content': guide.content}
+                    except GoogleFallbackError as exc:
+                        logger.warning('Google AI guide rewriting unavailable: %s', exc)
+                        answer = 'AI rewriting is unavailable; showing the original guide.\n\n' + original_guide
+                else:
+                    answer = original_guide
             else:
                 unanswered = True
-                from app.services.openai_service import (
-                    GoogleFallbackError, google_fallback_answer, google_fallback_enabled,
-                )
                 if google_fallback_enabled() and _private_question(original_message):
                     answer = ('I could not find a local answer. For privacy, do not include personal, '
                               'account or payment details in general questions. For account help, '
@@ -456,7 +468,7 @@ def api():
                               'general knowledge questions. For site help, contact support at /support.')
         token = feedback_token(original_message, f'user:{current_user.id}',
                                unanswered) if original_message else None
-        response = jsonify({'reply': answer, 'feedback_token': token})
+        response = jsonify({'reply': answer, 'feedback_token': token, 'source_guide': source_guide})
         response.headers['Cache-Control'] = 'no-store'
         return response
     except Exception:

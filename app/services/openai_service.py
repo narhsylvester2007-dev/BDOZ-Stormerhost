@@ -54,7 +54,7 @@ def google_fallback_enabled():
     )
 
 
-def google_fallback_answer(question):
+def _google_completion(messages):
     if not google_fallback_enabled():
         raise GoogleFallbackError('Google AI is not enabled.')
     if AI_PROVIDER == 'google':
@@ -67,15 +67,7 @@ def google_fallback_answer(question):
     try:
         response = client.with_options(timeout=15.0, max_retries=0).chat.completions.create(
             model=model,
-            messages=[
-                {'role': 'system', 'content': (
-                    'Answer general questions concisely. You have no access to BDOZ account data, '
-                    'current site policies, prices, fees, payment status or order status. '
-                    'Do not invent BDOZ-specific facts or claim to perform actions. '
-                    'For unknown BDOZ details, direct the user to the dashboard or support.'
-                )},
-                {'role': 'user', 'content': question},
-            ],
+            messages=messages,
         )
     except Exception as exc:
         logger.warning('Google AI request failed: %s', type(exc).__name__)
@@ -86,6 +78,29 @@ def google_fallback_answer(question):
     if not answer:
         raise GoogleFallbackError('Google AI returned no answer.')
     return answer
+
+
+def google_fallback_answer(question):
+    return _google_completion([
+        {'role': 'system', 'content': (
+            'Answer general questions concisely. You have no access to BDOZ account data, '
+            'current site policies, prices, fees, payment status or order status. '
+            'Do not invent BDOZ-specific facts or claim to perform actions. '
+            'For unknown BDOZ details, direct the user to the dashboard or support.'
+        )},
+        {'role': 'user', 'content': question},
+    ])
+
+
+def google_polish_guide(title, content):
+    return _google_completion([
+        {'role': 'system', 'content': (
+            'Rewrite the supplied BDOZ guide clearly and concisely. Use only its facts. '
+            'Preserve all conditions, warnings, numbers, and paths exactly. '
+            'Do not add policies, prices, actions, or claims not present in the guide.'
+        )},
+        {'role': 'user', 'content': f'Guide: {title}\n{content}'},
+    ])
 
 SYSTEM_PROMPT = """\
 You are the AI assistant for Best Data Offer Zone (BDOZ), a platform that sells mobile data bundles and handles wallet withdrawals in Ghana.

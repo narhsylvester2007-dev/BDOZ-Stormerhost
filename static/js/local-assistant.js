@@ -52,6 +52,16 @@
         const text = document.createElement('div');
         text.textContent = (item.who === 'me' ? 'You: ' : 'Assistant: ') + item.text;
         row.appendChild(text);
+        if (item.sourceGuide) {
+          const details = document.createElement('details');
+          const summary = document.createElement('summary');
+          summary.textContent = 'View original guide';
+          const original = document.createElement('p');
+          original.textContent = item.sourceGuide.title + '\n' + item.sourceGuide.content;
+          details.appendChild(summary);
+          details.appendChild(original);
+          row.appendChild(details);
+        }
         if (item.who === 'ai' && item.token && !item.rated) {
           const label = document.createElement('label');
           label.style.cssText = 'display:block;margin-top:8px;font-size:12px;';
@@ -141,7 +151,7 @@
         if (!response.ok) throw new Error(data.error || 'Unable to answer. Please try again.');
         if (requestGeneration !== generation) return;
         messages = readHistory();
-        messages.push({who: 'ai', text: data.reply, token: data.feedback_token});
+        messages.push({who: 'ai', text: data.reply, token: data.feedback_token, sourceGuide: data.source_guide});
         saveHistory();
       } catch (e) {
         showError(e.message || 'Network error. Please try again.');

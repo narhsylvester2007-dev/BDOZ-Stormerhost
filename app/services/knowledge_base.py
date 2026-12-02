@@ -413,7 +413,7 @@ def search(query: str, limit: int = 6) -> list:
 
     rows = list(_get_active_rows())
     rows.extend(
-        SimpleNamespace(**entry, is_active=True)
+        SimpleNamespace(**entry, is_active=True, is_builtin=True)
         for entry in _DEFAULT_ENTRIES
     )
     indexed_rows = [
