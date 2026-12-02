@@ -52,6 +52,7 @@
         const text = document.createElement('div');
         const content = item.who === 'ai'
           ? item.text.replace(/^AI-polished BDOZ guide:\n/, '')
+            .replace(/(^|AI rewriting is unavailable; showing the original guide\.\n\n)Related BDOZ guide: /, '$1')
           : item.text;
         text.textContent = (item.who === 'me' ? 'You: ' : 'Assistant: ') + content;
         row.appendChild(text);

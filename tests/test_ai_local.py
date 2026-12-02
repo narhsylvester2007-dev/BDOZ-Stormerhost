@@ -86,6 +86,7 @@ class LocalAiTests(unittest.TestCase):
         self.assertEqual(page.data.count(b"form: 'chatForm'"), 1)
         self.assertNotIn(b'Suggested questions', page.data)
         self.assertNotIn(b'Chat stays in this browser session', page.data)
+        self.assertNotIn(b'When enabled, built-in guides and some unanswered questions may be sent to Google.', page.data)
         response = self.ask('What is my wallet balance?')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
@@ -142,7 +143,8 @@ class LocalAiTests(unittest.TestCase):
                 patch('app.services.provider.place_order', side_effect=AssertionError('order placed')):
             reply = self.ask('How do I top up a wallet?')
             self.assertEqual(reply.status_code, 200)
-            self.assertIn('Related BDOZ guide:', reply.json['reply'])
+            self.assertIn('Top up your BDOZ account wallet', reply.json['reply'])
+            self.assertNotIn('Related BDOZ guide:', reply.json['reply'])
             self.assertEqual(self.client.post('/ai-chat/api', json={'action': 'retry_order'}).status_code, 400)
             self.assertEqual(self.client.post('/ai-chat/verify-number', json={}).status_code, 403)
         db.session.expire_all()
@@ -252,7 +254,8 @@ class LocalAiTests(unittest.TestCase):
             response = self.ask('How do I top up a wallet?')
         self.assertEqual(response.status_code, 200)
         self.assertIn('rewriting is unavailable', response.json['reply'])
-        self.assertIn('Related BDOZ guide:', response.json['reply'])
+        self.assertIn('Top up your BDOZ account wallet', response.json['reply'])
+        self.assertNotIn('Related BDOZ guide:', response.json['reply'])
         self.assertIsNone(response.json['source_guide'])
 
     def test_google_fallback_sends_only_question_and_requires_google_endpoint(self):

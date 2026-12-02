@@ -495,7 +495,6 @@
                     <button type="submit" style="padding:8px 14px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;">Send</button>
                 </form>
                 <p id="aiChatError" style="font-size:11px;color:#ef4444;margin:6px 0 0;display:none;"></p>
-                <p style="font-size:11px;color:#64748b;margin:6px 0 0;">When enabled, built-in guides and some unanswered questions may be sent to Google. Do not include private or sensitive information.</p>
                 <p style="font-size:11px;color:#64748b;margin:6px 0 0;">Need human help? <a href="{{ url_for('support.index') }}">Open ticket form</a>; submit it to send.</p>
             </div>
         </div>
@@ -506,7 +505,7 @@
 
     <div id="aiWidgetToggleFallback" title="AI Assistant" style="position:fixed;bottom:24px;right:90px;z-index:10000;width:56px;height:56px;border-radius:50%;background:#2563eb;color:#fff;border:none;box-shadow:0 4px 14px rgba(37,99,235,0.35);cursor:pointer;display:none;align-items:center;justify-content:center;font-size:22px;font-weight:bold;touch-action:none;user-select:none;">AI</div>
 
-    <script src="{{ url_for('static', filename='js/local-assistant.js', v=4) }}"></script>
+    <script src="{{ url_for('static', filename='js/local-assistant.js', v=5) }}"></script>
     <script>
     (function() {
         var widgetOpen = false;

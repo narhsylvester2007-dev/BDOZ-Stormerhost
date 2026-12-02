@@ -439,7 +439,7 @@ def api():
             )
             if guides:
                 guide = guides[0]
-                original_guide = f'Related BDOZ guide: {guide.title}\n{guide.content}'
+                original_guide = f'{guide.title}\n{guide.content}'
                 if google_fallback_enabled() and getattr(guide, 'is_builtin', False):
                     try:
                         answer = google_polish_guide(guide.title, guide.content)
