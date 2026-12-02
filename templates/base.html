@@ -490,17 +490,11 @@
             </div>
             <div id="aiChatMessages" role="log" aria-live="polite" style="flex:1;overflow-y:auto;padding:12px;background:#f8fafc;"></div>
             <div style="padding:10px;border-top:1px solid #e2e8f0;background:#fff;">
-                <div id="aiChatSuggestions" aria-label="Suggested questions">
-                    <button type="button" data-question="Show my recent orders">My orders</button>
-                    <button type="button" data-question="What is my wallet balance?">My balance</button>
-                    <button type="button" data-question="How do I contact support?">Support</button>
-                </div>
                 <form id="aiChatForm" style="display:flex;gap:8px;">
                     <input type="text" id="aiChatInput" name="message" maxlength="2000" required placeholder="Type your question..." autocomplete="off" style="flex:1;padding:8px 12px;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;outline:none;background:#f8fafc;">
                     <button type="submit" style="padding:8px 14px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;">Send</button>
                 </form>
                 <p id="aiChatError" style="font-size:11px;color:#ef4444;margin:6px 0 0;display:none;"></p>
-                <p style="font-size:11px;color:#64748b;margin:6px 0 0;">Chat stays in this browser session. Feedback expires after 30 days; only checked questions are shared with BDOZ admins. Clearing chat does not delete submitted feedback. Do not share passwords or payment details.</p>
                 <p style="font-size:11px;color:#64748b;margin:6px 0 0;">Need human help? <a href="{{ url_for('support.index') }}">Open ticket form</a>; submit it to send.</p>
             </div>
         </div>
@@ -511,7 +505,7 @@
 
     <div id="aiWidgetToggleFallback" title="AI Assistant" style="position:fixed;bottom:24px;right:90px;z-index:10000;width:56px;height:56px;border-radius:50%;background:#2563eb;color:#fff;border:none;box-shadow:0 4px 14px rgba(37,99,235,0.35);cursor:pointer;display:none;align-items:center;justify-content:center;font-size:22px;font-weight:bold;touch-action:none;user-select:none;">AI</div>
 
-    <script src="{{ url_for('static', filename='js/local-assistant.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/local-assistant.js', v=2) }}"></script>
     <script>
     (function() {
         var widgetOpen = false;
@@ -521,7 +515,7 @@
         var input = document.getElementById('aiChatInput');
         initLocalAssistant({
             form: 'aiChatForm', log: 'aiChatMessages', error: 'aiChatError', clear: 'aiChatClear',
-            suggestions: 'aiChatSuggestions', historyKey: 'bdoz-assistant-user-{{ current_user.id }}',
+            historyKey: 'bdoz-assistant-user-{{ current_user.id }}',
             chatUrl: '/ai-chat/api', feedbackUrl: '/ai-chat/feedback', resetUrl: '/ai-chat/reset'
         });
 

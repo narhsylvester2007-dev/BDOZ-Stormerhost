@@ -81,6 +81,8 @@ class LocalAiTests(unittest.TestCase):
         self.assertIn(b'read-only', page.data)
         self.assertNotIn(b'showActionButtons', page.data)
         self.assertEqual(page.data.count(b"form: 'chatForm'"), 1)
+        self.assertNotIn(b'Suggested questions', page.data)
+        self.assertNotIn(b'Chat stays in this browser session', page.data)
         response = self.ask('What is my wallet balance?')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers['Cache-Control'], 'no-store')

@@ -5,7 +5,6 @@
     const log = document.getElementById(options.log);
     const error = document.getElementById(options.error);
     const clear = document.getElementById(options.clear);
-    const suggestions = document.getElementById(options.suggestions);
     let messages = [];
     let storageAvailable = true;
     let generation = 0;
@@ -104,13 +103,6 @@
         messages = readHistory();
         render();
       }
-    });
-
-    suggestions.addEventListener('click', function (event) {
-      const button = event.target.closest('button[data-question]');
-      if (!button) return;
-      input.value = button.dataset.question;
-      form.requestSubmit();
     });
 
     clear.addEventListener('click', async function () {
