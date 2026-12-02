@@ -93,6 +93,7 @@ class LocalAiTests(unittest.TestCase):
         self.assertIn('12.34', response.json['reply'])
         self.assertIn('5.67', response.json['reply'])
         self.assertNotIn('987.65', response.json['reply'])
+        self.assertNotIn('Storefront prepaid funds and earnings are separate.', response.json['reply'])
         self.assertIn('alice@example.test', self.ask('What is my profile?').json['reply'])
         self.assertIn('approved', self.ask('What is my account?').json['reply'])
 
@@ -197,6 +198,16 @@ class LocalAiTests(unittest.TestCase):
         for question in ('How do I buy a house?', 'What is the capital of Ghana?'):
             with self.subTest(question=question):
                 self.assertIn('could not find an answer', self.ask(question).json['reply'])
+
+    def test_casual_questions_are_not_matched_to_unrelated_guides(self):
+        self.login(self.alice)
+        with patch('app.services.openai_service.ai_fallback_enabled', return_value=True), \
+                patch('app.services.openai_service.ai_fallback_answer', return_value='I do not eat.') as generate, \
+                patch('app.services.openai_service.ai_polish_guide') as polish:
+            response = self.ask('have you eaten')
+            self.assertEqual(response.json['reply'], 'I do not eat.')
+            generate.assert_called_once_with('have you eaten')
+            polish.assert_not_called()
 
     def test_ai_fallback_only_for_unanswered_nonprivate_questions(self):
         self.login(self.alice)

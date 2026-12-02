@@ -345,7 +345,7 @@ _DEFAULT_ENTRIES = (
 
 _STOP_WORDS = {
     'a', 'about', 'am', 'an', 'and', 'are', 'as', 'at', 'be', 'can', 'do',
-    'for', 'from', 'how', 'i', 'in', 'is', 'it', 'me', 'my', 'of', 'on',
+    'for', 'from', 'had', 'has', 'have', 'how', 'i', 'in', 'is', 'it', 'me', 'my', 'of', 'on',
     'or', 'please', 'the', 'to', 'what', 'when', 'where', 'with', 'you',
     'your',
 }

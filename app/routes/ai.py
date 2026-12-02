@@ -325,7 +325,7 @@ def _account_answer(message, action, user):
             reply += f'\nYour commission balance: GH₵{wallet.commission_balance:.2f}.'
         if user.role == 'admin':
             reply += '\nAdmin purchases may use the shared first-admin wallet; this shows only your personal wallet.'
-        return reply + '\nStorefront prepaid funds and earnings are separate.'
+        return reply
 
     order_intent = (action in ('check_failed_orders', 'check_pending_orders') or (
         re.search(r'\b(order|orders|transaction|transactions|delivery|deliveries)\b', text)
