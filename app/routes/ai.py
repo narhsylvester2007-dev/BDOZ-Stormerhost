@@ -10,9 +10,8 @@ from flask_login import current_user, login_required
 from sqlalchemy import or_
 
 from app.models import (
-    BundlePrice, SiteConfig, Storefront, StorefrontAgentTopup, StorefrontAgentWallet,
-    StorefrontOrder, StorefrontWallet, SupportTicket, Transaction, User, Wallet,
-    WithdrawalRequest,
+    BundlePrice, SiteConfig, Storefront, StorefrontOrder, StorefrontWallet,
+    SupportTicket, Transaction, User, Wallet, WithdrawalRequest,
 )
 from app.services.knowledge_base import search
 from app.services.assistant_feedback import feedback_token, save_feedback
@@ -120,60 +119,6 @@ def feedback():
         logger.exception('Could not save assistant feedback')
         return jsonify({'error': 'Feedback is temporarily unavailable.'}), 503
     return jsonify({'status': 'ok'})
-
-
-def storefront_agent_answer(message, agent, shop):
-    text = _normalize_question(message).lower()
-    reference = re.search(r'\b(?:sfo|sfb)[a-z0-9]{6,}\b', text)
-    topup_reference = re.search(r'\bsft[a-z0-9]{6,}\b', text)
-    if re.search(r'\b(withdraw|withdrawal|cashout)\b', text):
-        return ('Shop agents withdraw earnings through /dashboard/withdraw. '
-                'Check that page for the current shop payout conditions, or contact your shop owner. '
-                'Prepaid funds are separate from earnings.')
-    if (re.search(r'\b(topup|top up|deposit)\b', text)
-            and re.search(r'\b(how|where)\b', text)):
-        return ('Open /dashboard/topup to add funds to your shop prepaid wallet. '
-                'Follow the payment instructions shown and wait for verification. '
-                'The prepaid wallet is separate from earnings.')
-    if topup_reference or re.search(r'\b(topup|top up|deposit)\b', text) and re.search(
-        r'\b(status|history|recent|show|list)\b', text
-    ):
-        query = StorefrontAgentTopup.query.filter_by(storefront_agent_id=agent.id)
-        if topup_reference:
-            query = query.filter_by(reference=topup_reference.group().upper())
-        topups = query.order_by(StorefrontAgentTopup.created_at.desc(), StorefrontAgentTopup.id.desc()).limit(5).all()
-        if not topups:
-            return 'No matching prepaid top-ups were found for your shop account.'
-        return ('Your prepaid top-ups (stored statuses):\n'
-                + '\n'.join(f'{item.reference}: GH₵{item.amount:.2f}, '
-                            f'{item.status.replace("_", " ")}. {_status_hint(item.status)}'
-                            for item in topups))
-    if reference or re.search(r'\b(order|orders|delivery|deliveries)\b', text) and re.search(
-        r'\b(my|recent|latest|show|list|status)\b', text
-    ):
-        query = StorefrontOrder.query.filter_by(storefront_id=shop.id, storefront_agent_id=agent.id)
-        if reference:
-            query = query.filter_by(reference=reference.group().upper())
-        orders = query.order_by(StorefrontOrder.created_at.desc(), StorefrontOrder.id.desc()).limit(5).all()
-        if not orders:
-            return 'No matching orders were found for your shop account.'
-        return ('Your shop orders (stored statuses):\n'
-                + '\n'.join(f'{item.reference}: {item.network} {item.volume}, '
-                            f'{item.status.replace("_", " ")}; payment '
-                            f'{item.payment_status.replace("_", " ")}. {_order_hint(item.status)}'
-                            for item in orders))
-    if re.search(r'\b(balance|balances|wallet|earnings|prepaid)\b', text):
-        wallet = StorefrontAgentWallet.query.filter_by(storefront_agent_id=agent.id).first()
-        if not wallet:
-            return 'No shop wallet was found. Contact your shop owner.'
-        return (f'Your shop prepaid wallet: GH₵{wallet.prepaid_balance:.2f}.\n'
-                f'Your shop earnings wallet: GH₵{wallet.earnings_balance:.2f}. '
-                'These are separate balances.')
-    guides = search(text, limit=1)
-    if guides:
-        return f'Related BDOZ guide: {guides[0].title}\n{guides[0].content}'
-    return ('I could not find an answer in the local guides. '
-            'For help, open the shop support form and send a ticket to your shop owner.')
 
 
 def _database_answer(message, user):

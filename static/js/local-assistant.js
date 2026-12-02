@@ -72,7 +72,6 @@
               buttons.forEach(function (b) { b.disabled = true; });
               try {
                 const payload = {token: item.token, rating: rating, share_question: checkbox.checked};
-                if (options.formToken) payload.form_token = options.formToken;
                 const response = await fetch(options.feedbackUrl, {
                   method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
                 });
@@ -143,7 +142,6 @@
       const requestGeneration = generation;
       try {
         const payload = {message: question};
-        if (options.formToken) payload.form_token = options.formToken;
         const response = await fetch(options.chatUrl, {
           method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
         });

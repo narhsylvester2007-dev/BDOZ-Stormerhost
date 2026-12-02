@@ -1107,53 +1107,6 @@ def _start_owner_storefront_paystack(order, owner):
 
 def _serve_storefront_path(shop):
     path = request.path.strip('/')
-    if path == 'dashboard/assistant/feedback':
-        if request.method != 'POST':
-            return jsonify({'error': 'Method not allowed.'}), 405
-        agent = _shop_agent_for_session(shop)
-        if not agent or agent.status != 'active':
-            return jsonify({'error': 'Sign in as an active shop agent.'}), 401
-        if not _valid_agent_csrf(shop):
-            return jsonify({'error': 'Session expired. Reload the page and try again.'}), 403
-        from app.routes.ai import _check_rate_limit
-        from app.services.assistant_feedback import save_feedback
-        if not _check_rate_limit(f'storefront_feedback_{agent.id}'):
-            return jsonify({'error': 'Too many requests. Please wait a minute.'}), 429
-        try:
-            save_feedback(request.get_json(silent=True), f'shop:{shop.id}:agent:{agent.id}')
-        except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
-        except Exception:
-            db.session.rollback()
-            current_app.logger.exception('Could not save shop assistant feedback')
-            return jsonify({'error': 'Feedback is temporarily unavailable.'}), 503
-        return jsonify({'status': 'ok'})
-    if path == 'dashboard/assistant/chat':
-        if request.method != 'POST':
-            return jsonify({'error': 'Method not allowed.'}), 405
-        agent = _shop_agent_for_session(shop)
-        if not agent or agent.status != 'active':
-            return jsonify({'error': 'Sign in as an active shop agent.'}), 401
-        if not _valid_agent_csrf(shop):
-            return jsonify({'error': 'Session expired. Reload the page and try again.'}), 403
-        data = request.get_json(silent=True)
-        message = data.get('message') if isinstance(data, dict) else None
-        if not isinstance(message, str) or not message.strip() or len(message.strip()) > 2000:
-            return jsonify({'error': 'Enter a message of 1–2000 characters.'}), 400
-        from app.routes.ai import _check_rate_limit, storefront_agent_answer
-        if not _check_rate_limit(f'storefront_{agent.id}'):
-            return jsonify({'error': 'Too many requests. Please wait a minute.'}), 429
-        try:
-            answer = storefront_agent_answer(message.strip(), agent, shop)
-        except Exception:
-            current_app.logger.exception('Shop assistant lookup failed for agent_id=%s', agent.id)
-            return jsonify({'error': 'Account information is temporarily unavailable.'}), 503
-        from app.services.assistant_feedback import feedback_token
-        token = feedback_token(message.strip(), f'shop:{shop.id}:agent:{agent.id}',
-                               answer.startswith('I could not find an answer'))
-        response = jsonify({'reply': answer, 'feedback_token': token})
-        response.headers['Cache-Control'] = 'no-store'
-        return response
     if path == 'dashboard/delivery-summary':
         if request.method != 'GET':
             return jsonify({'error': 'Method not allowed.'}), 405
@@ -2823,7 +2776,6 @@ def _serve_storefront_path(shop):
         'dashboard/bulk-order': 'bulk',
         'dashboard/leaderboard': 'leaderboard',
         'dashboard/support': 'support',
-        'dashboard/assistant': 'assistant',
         'dashboard/claim-promo': 'promo',
         'dashboard/manage-users': 'manage-users',
         'dashboard/all-orders': 'all-orders',
@@ -3174,7 +3126,7 @@ def _serve_storefront_path(shop):
         if dashboard_page not in (
             'overview', 'orders', 'prices', 'profile', 'track', 'transactions',
             'wallet', 'topup', 'withdraw', 'bulk', 'leaderboard', 'support',
-            'promo', 'earnings', 'assistant',
+            'promo', 'earnings',
         ):
             return render_template('errors/404.html'), 404
         if request.method == 'POST' and dashboard_page == 'prices':

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from app import create_app, db
 from app.models import (
     AssistantFeedback, BundlePrice, KnowledgeBase, SiteConfig, Storefront, StorefrontAgent,
-    StorefrontAgentTopup, StorefrontAgentWallet, StorefrontApplication,
+    StorefrontApplication,
     StorefrontOrder, StorefrontWallet, SupportTicket, Transaction, User, Wallet, WithdrawalRequest,
 )
 from app.routes.ai import _ai_rate_cache
@@ -258,7 +258,7 @@ class LocalAiTests(unittest.TestCase):
         self.assertIn('40.00', reply)
         self.assertIn('no configured maximum', reply)
 
-    def test_storefront_agent_assistant_is_scoped_and_csrf_protected(self):
+    def test_storefront_agents_do_not_have_a_separate_assistant(self):
         application = StorefrontApplication(
             owner_id=self.alice, shop_name='Shop', requested_subdomain='shop',
             business_name='Shop', contact_name='Owner', contact_email='owner@example.test',
@@ -272,69 +272,19 @@ class LocalAiTests(unittest.TestCase):
         agent = StorefrontAgent(storefront_id=shop.id, display_name='Agent',
                                 email='shopagent@example.test', path_slug='agent',
                                 password_hash='x', status='active')
-        other = StorefrontAgent(storefront_id=shop.id, display_name='Other',
-                                email='other@example.test', path_slug='other',
-                                password_hash='x', status='active')
-        db.session.add_all([agent, other])
-        db.session.flush()
-        for item, suffix, balance in ((agent, 'ALICE', '12'), (other, 'OTHER', '999')):
-            db.session.add(StorefrontAgentWallet(storefront_agent_id=item.id,
-                                                 prepaid_balance=Decimal(balance), earnings_balance=Decimal('3')))
-            db.session.add(StorefrontAgentTopup(
-                storefront_agent_id=item.id, reference=f'SFT{suffix}123456', paystack_ref=f'PAY{suffix}',
-                amount=Decimal(balance), charge_amount=Decimal(balance), status='completed'))
-            db.session.add(StorefrontOrder(
-                storefront_id=shop.id, storefront_agent_id=item.id, reference=f'SFO{suffix}123456',
-                paystack_ref=f'ORD{suffix}', network='MTN', volume='1GB', recipient='0240000000',
-                amount=Decimal('7'), charge_amount=Decimal('7'), cost=Decimal('6'),
-                shop_earning=Decimal('1'), status='pending'))
+        db.session.add(agent)
         db.session.commit()
         url = 'https://shop.' + self.app.config['STOREFRONT_BASE_DOMAIN']
         client = self.app.test_client()
-        self.assertEqual(client.post('/dashboard/assistant/chat', base_url=url, json={'message': 'balance'}).status_code, 401)
         with client.session_transaction(base_url=url) as state:
             state['storefront_agent_id'] = agent.id
             state['storefront_agent_storefront_id'] = shop.id
-            state[f'storefront_agent_csrf_{shop.id}'] = 'test-token'
-        page = client.get('/dashboard/assistant', base_url=url)
+        page = client.get('/dashboard', base_url=url)
         self.assertEqual(page.status_code, 200)
-        self.assertIn(b'/dashboard/support', page.data)
-        with client.session_transaction(base_url=url) as state:
-            token = state[f'storefront_agent_csrf_{shop.id}']
-        self.assertEqual(client.post('/dashboard/assistant/chat', base_url=url,
-                                     json={'message': 'balance'}).status_code, 403)
-
-        def ask_shop(question):
-            return client.post('/dashboard/assistant/chat', base_url=url,
-                               json={'message': question, 'form_token': token})
-
-        wallet = ask_shop('my wallet balance')
-        self.assertEqual(wallet.headers['Cache-Control'], 'no-store')
-        self.assertIn('12.00', wallet.json['reply'])
-        self.assertNotIn('999.00', wallet.json['reply'])
-        vote = {'token': wallet.json['feedback_token'], 'rating': 'helpful', 'share_question': False}
-        self.assertEqual(client.post('/dashboard/assistant/feedback', base_url=url, json=vote).status_code, 403)
-        vote['form_token'] = token
-        self.assertEqual(client.post('/dashboard/assistant/feedback', base_url=url, json=vote).status_code, 200)
-        self.assertIsNone(AssistantFeedback.query.one().question)
-        self.login(self.alice)
-        vote['token'] = self.ask('my wallet balance').json['feedback_token']
-        self.assertEqual(client.post('/dashboard/assistant/feedback', base_url=url, json=vote).status_code, 400)
-        self.assertIn('SFOALICE123456', ask_shop('show my orders').json['reply'])
-        self.assertIn('No matching', ask_shop('SFOOTHER123456').json['reply'])
-        self.assertIn('SFTALICE123456', ask_shop('SFTALICE123456').json['reply'])
-        self.assertIn('No matching', ask_shop('SFTOTHER123456').json['reply'])
-        self.assertIn('/dashboard/withdraw', ask_shop('withdrawal fee').json['reply'])
-        self.assertIn('/dashboard/topup', ask_shop('how do I top up').json['reply'])
-        with client.session_transaction(base_url=url) as state:
-            state['storefront_agent_storefront_id'] = shop.id + 1
-        self.assertEqual(ask_shop('my balance').status_code, 401)
-        with client.session_transaction(base_url=url) as state:
-            state['storefront_agent_id'] = agent.id
-            state['storefront_agent_storefront_id'] = shop.id
-        agent.status = 'suspended'
-        db.session.commit()
-        self.assertEqual(ask_shop('my balance').status_code, 401)
+        self.assertNotIn(b'/dashboard/assistant', page.data)
+        self.assertEqual(client.get('/dashboard/assistant', base_url=url).status_code, 404)
+        for path in ('/dashboard/assistant/chat', '/dashboard/assistant/feedback', '/ai-chat/api'):
+            self.assertEqual(client.post(path, base_url=url, json={'message': 'balance'}).status_code, 404)
 
     def test_support_link_requires_user_to_submit_ticket(self):
         self.login(self.alice)

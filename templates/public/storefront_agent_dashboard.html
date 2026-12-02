@@ -131,7 +131,7 @@
             ('Top Up', '/dashboard/topup', 'topup'), ('Withdraw', '/dashboard/withdraw', 'withdraw'),
             ('My Prices', '/dashboard/prices', 'prices'), ('My Orders', '/dashboard/orders', 'orders'),
             ('Bulk Order', '/dashboard/bulk-order', 'bulk'), ('Leaderboard', '/dashboard/leaderboard', 'leaderboard'),
-            ('Support', '/dashboard/support', 'support'), ('AI Assistant', '/dashboard/assistant', 'assistant'), ('Claim Promo', '/dashboard/claim-promo', 'promo'),
+            ('Support', '/dashboard/support', 'support'), ('Claim Promo', '/dashboard/claim-promo', 'promo'),
             ('Earnings', '/dashboard/earnings', 'earnings'), ('Profile', '/dashboard/profile', 'profile')
         ] %}
         <a href="{{ href }}" {% if page == key %}aria-current="page"{% endif %}>{{ label }}</a>
@@ -159,37 +159,6 @@
     {% endif %}
     <div class="layout" data-page="{{ page }}">
         <div class="column">
-            {% if page == 'assistant' and agent.status == 'active' %}
-            <section class="panel">
-                <div class="panel-head"><div><h2>Shop assistant</h2><p class="note">Ask about your shop orders, prepaid top-ups or wallet balances. Answers use stored data.</p></div></div>
-                <div id="shopAssistantMessages" role="log" aria-live="polite"></div>
-                <div id="shopAssistantSuggestions" aria-label="Suggested questions">
-                    <button class="button secondary" type="button" data-question="Show my recent orders">My orders</button>
-                    <button class="button secondary" type="button" data-question="What is my wallet balance?">My balance</button>
-                    <button class="button secondary" type="button" data-question="Show my topup history">My top-ups</button>
-                </div>
-                <form id="shopAssistantForm">
-                    <label>Question<input name="message" maxlength="2000" required autocomplete="off"></label>
-                    <button class="button form-button" type="submit">Ask</button>
-                    <button id="shopAssistantClear" class="button secondary" type="button">Clear chat</button>
-                </form>
-                <p id="shopAssistantError" class="note" role="alert" hidden></p>
-                <p class="note">Chat stays in this browser session. Feedback expires after 30 days; only checked questions are shared with BDOZ administrators. Clearing chat does not delete submitted feedback. Do not share passwords or payment details.</p>
-                <p class="note">Need help from your shop owner? <a href="/dashboard/support">Open the support ticket form</a>. Nothing is sent until you submit it.</p>
-            </section>
-            <script src="{{ url_for('static', filename='js/local-assistant.js') }}"></script>
-            <script>
-            initLocalAssistant({
-                form: 'shopAssistantForm', log: 'shopAssistantMessages', error: 'shopAssistantError',
-                clear: 'shopAssistantClear', suggestions: 'shopAssistantSuggestions',
-                historyKey: 'bdoz-shop-assistant-{{ storefront.id }}-{{ agent.id }}',
-                chatUrl: '/dashboard/assistant/chat', feedbackUrl: '/dashboard/assistant/feedback',
-                formToken: {{ form_token|tojson }}
-            });
-            </script>
-            {% elif page == 'assistant' %}
-            <section class="panel"><p class="note">The assistant is available after your shop account is approved.</p></section>
-            {% endif %}
             {% if page == 'overview' and agent.status == 'pending' %}
             <section class="panel"><div class="alert">Your shop account is waiting for owner approval. Your storefront and pricing become available after approval.</div></section>
             {% elif page == 'overview' and agent.status == 'rejected' %}
