@@ -442,8 +442,7 @@ def api():
                 original_guide = f'Related BDOZ guide: {guide.title}\n{guide.content}'
                 if google_fallback_enabled() and getattr(guide, 'is_builtin', False):
                     try:
-                        polished = google_polish_guide(guide.title, guide.content)
-                        answer = f'AI-polished BDOZ guide:\n{polished}'
+                        answer = google_polish_guide(guide.title, guide.content)
                         source_guide = {'title': guide.title, 'content': guide.content}
                     except GoogleFallbackError as exc:
                         logger.warning('Google AI guide rewriting unavailable: %s', exc)

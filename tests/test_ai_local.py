@@ -227,7 +227,7 @@ class LocalAiTests(unittest.TestCase):
                 patch('app.services.openai_service.google_polish_guide', return_value='Reworded guide.') as polish:
             response = self.ask(question)
             self.assertEqual(response.status_code, 200)
-            self.assertIn('Reworded guide.', response.json['reply'])
+            self.assertEqual('Reworded guide.', response.json['reply'])
             original = response.json['source_guide']
             self.assertIn('order', original['content'].lower())
             polish.assert_called_once_with(original['title'], original['content'])

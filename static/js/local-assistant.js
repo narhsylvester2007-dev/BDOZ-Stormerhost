@@ -50,18 +50,11 @@
         row.style.cssText = 'padding:10px 12px;margin:8px 0;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;';
         row.style.background = item.who === 'me' ? '#dbeafe' : '#f8fafc';
         const text = document.createElement('div');
-        text.textContent = (item.who === 'me' ? 'You: ' : 'Assistant: ') + item.text;
+        const content = item.who === 'ai'
+          ? item.text.replace(/^AI-polished BDOZ guide:\n/, '')
+          : item.text;
+        text.textContent = (item.who === 'me' ? 'You: ' : 'Assistant: ') + content;
         row.appendChild(text);
-        if (item.sourceGuide) {
-          const details = document.createElement('details');
-          const summary = document.createElement('summary');
-          summary.textContent = 'View original guide';
-          const original = document.createElement('p');
-          original.textContent = item.sourceGuide.title + '\n' + item.sourceGuide.content;
-          details.appendChild(summary);
-          details.appendChild(original);
-          row.appendChild(details);
-        }
         if (item.who === 'ai' && item.token && !item.rated) {
           const label = document.createElement('label');
           label.style.cssText = 'display:block;margin-top:8px;font-size:12px;';
@@ -151,7 +144,7 @@
         if (!response.ok) throw new Error(data.error || 'Unable to answer. Please try again.');
         if (requestGeneration !== generation) return;
         messages = readHistory();
-        messages.push({who: 'ai', text: data.reply, token: data.feedback_token, sourceGuide: data.source_guide});
+        messages.push({who: 'ai', text: data.reply, token: data.feedback_token});
         saveHistory();
       } catch (e) {
         showError(e.message || 'Network error. Please try again.');
