@@ -5,6 +5,24 @@
 <p class="text-xs text-slate-500 mb-4">The assistant includes built-in guides for common platform tasks. Add or maintain FAQ articles, order rules, withdrawal rules, and API docs here to keep answers accurate as BDOZ changes.</p>
 
 <div class="glass-card rounded-2xl p-6 mb-8">
+  <h2 class="font-bold mb-2">Assistant feedback (last 30 days)</h2>
+  {% if feedback_error %}
+  <p class="text-sm text-red-600">Feedback is unavailable. Check the database migration and server logs.</p>
+  {% else %}
+  <p class="text-sm">Helpful: {{ feedback_counts.get('helpful', 0) }} · Not helpful: {{ feedback_counts.get('unhelpful', 0) }} · No matching guide: {{ unanswered_count }}</p>
+  <p class="text-xs text-slate-500 mt-2">Only questions explicitly shared by users are shown. Counts reflect submitted feedback, not every conversation.</p>
+  <h3 class="font-semibold mt-4">Most shared questions</h3>
+  <ul class="mt-2 text-sm space-y-2">
+    {% for question, count, unanswered, unhelpful in shared_questions %}
+    <li class="whitespace-pre-wrap">{{ question }} <span class="text-slate-500">({{ count }} shared; {{ unanswered }} without a matching guide; {{ unhelpful }} not helpful)</span></li>
+    {% else %}
+    <li class="text-slate-500">No questions have been shared.</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+
+<div class="glass-card rounded-2xl p-6 mb-8">
   <h2 class="font-bold mb-4">Add New Entry</h2>
   <form method="POST" action="{{ url_for('admin_ai.create_knowledge') }}" class="grid grid-cols-1 md:grid-cols-2 gap-4">
     <div>

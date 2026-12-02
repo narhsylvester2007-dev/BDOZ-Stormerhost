@@ -279,6 +279,19 @@ def create_app():
     app.register_blueprint(storefront_bp)
     app.register_blueprint(pmu_bp)
 
+    @app.cli.command('migrate-ai-feedback')
+    def migrate_ai_feedback():
+        from app.models import AssistantFeedback
+        AssistantFeedback.__table__.create(db.engine, checkfirst=True)
+        print('Assistant feedback table is ready.')
+
+    @app.cli.command('cleanup-ai-feedback')
+    def cleanup_ai_feedback():
+        from app.services.assistant_feedback import purge_expired_feedback
+        count = purge_expired_feedback()
+        db.session.commit()
+        print(f'Deleted {count} expired assistant feedback entries.')
+
     @app.errorhandler(404)
     def not_found(e):
         try:

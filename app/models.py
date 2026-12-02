@@ -839,6 +839,18 @@ class SiteConfig(db.Model):
             _db.session.add(SiteConfig(key=key, value=str(value)))
 
 
+class AssistantFeedback(db.Model):
+    __tablename__ = 'assistant_feedback'
+    __table_args__ = {'mysql_charset': 'utf8mb4', 'mysql_collate': 'utf8mb4_unicode_ci'}
+
+    id = db.Column(db.Integer, primary_key=True)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    rating = db.Column(db.String(10), nullable=False)
+    unanswered = db.Column(db.Boolean, nullable=False, default=False)
+    question = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
 class KnowledgeBase(db.Model):
     """Admin-managed knowledge base for AI assistant RAG."""
     __tablename__ = 'knowledge_base'

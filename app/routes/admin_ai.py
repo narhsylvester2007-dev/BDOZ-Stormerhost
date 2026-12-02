@@ -1,7 +1,10 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
-from app.models import KnowledgeBase
+from sqlalchemy import case, func
+from sqlalchemy.exc import SQLAlchemyError
+from app.models import AssistantFeedback, KnowledgeBase
 from app import db
+from app.services.assistant_feedback import purge_expired_feedback
 from app.services.knowledge_base import invalidate_cache
 
 admin_ai_bp = Blueprint('admin_ai', __name__)
@@ -14,7 +17,31 @@ def admin_knowledge():
         return redirect(url_for('dashboard.index'))
     entries = KnowledgeBase.query.order_by(KnowledgeBase.category, KnowledgeBase.title).all()
     categories = ['faq', 'order', 'withdrawal', 'api', 'guide', 'general']
-    return render_template('dashboard/admin_ai_knowledge.html', entries=entries, categories=categories)
+    feedback_error = False
+    counts = {}
+    questions = []
+    try:
+        purge_expired_feedback()
+        db.session.commit()
+        counts = dict(db.session.query(AssistantFeedback.rating, func.count(AssistantFeedback.id))
+                      .group_by(AssistantFeedback.rating).all())
+        unanswered = AssistantFeedback.query.filter_by(unanswered=True).count()
+        questions = (db.session.query(
+                         AssistantFeedback.question, func.count(AssistantFeedback.id),
+                         func.sum(case((AssistantFeedback.unanswered.is_(True), 1), else_=0)),
+                         func.sum(case((AssistantFeedback.rating == 'unhelpful', 1), else_=0)))
+                     .filter(AssistantFeedback.question.isnot(None))
+                     .group_by(AssistantFeedback.question)
+                     .order_by(func.count(AssistantFeedback.id).desc()).limit(20).all())
+    except SQLAlchemyError:
+        db.session.rollback()
+        from flask import current_app
+        current_app.logger.exception('Could not load assistant feedback')
+        feedback_error = True
+        unanswered = 0
+    return render_template('dashboard/admin_ai_knowledge.html', entries=entries, categories=categories,
+                           feedback_error=feedback_error, feedback_counts=counts,
+                           unanswered_count=unanswered, shared_questions=questions)
 
 
 @admin_ai_bp.route('/admin/ai-knowledge/create', methods=['POST'])

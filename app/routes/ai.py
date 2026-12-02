@@ -15,6 +15,7 @@ from app.models import (
     WithdrawalRequest,
 )
 from app.services.knowledge_base import search
+from app.services.assistant_feedback import feedback_token, save_feedback
 
 logger = logging.getLogger(__name__)
 ai_bp = Blueprint('ai', __name__)
@@ -52,6 +53,18 @@ def _status_hint(status):
         'failed': 'The recorded status is failed; contact support before trying again.',
         'refunded': 'A refund is recorded; contact support if you have questions.',
     }.get(status, 'Check the relevant dashboard or contact support for details.')
+
+
+def _order_hint(status):
+    return {
+        'awaiting_payment': 'Check payment confirmation before paying again; contact support if it remains pending.',
+        'pending': 'Check again later; contact support with the reference if it remains pending.',
+        'processing': 'Check again later; contact support with the reference if it remains delayed.',
+        'on_hold': 'Contact support with the reference if the order remains on hold.',
+        'completed': 'If data has not arrived, check the recipient and contact support with the reference.',
+        'failed': 'Check your wallet and contact support with the reference before trying again.',
+        'refunded': 'Check your wallet and contact support with the reference if you have questions.',
+    }.get(status, 'Check the order dashboard or contact support with the reference.')
 
 
 def _price_network(message):
@@ -92,6 +105,23 @@ def _order_line(order):
             f'GH₵{order.amount:.2f}, {order.status.replace("_", " ")} ({date}).')
 
 
+@ai_bp.route('/ai-chat/feedback', methods=['POST'])
+@login_required
+def feedback():
+    if not _check_rate_limit(f'feedback_{current_user.id}'):
+        return jsonify({'error': 'Too many requests. Please wait a minute.'}), 429
+    try:
+        save_feedback(request.get_json(silent=True), f'user:{current_user.id}')
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    except Exception:
+        from app import db
+        db.session.rollback()
+        logger.exception('Could not save assistant feedback')
+        return jsonify({'error': 'Feedback is temporarily unavailable.'}), 503
+    return jsonify({'status': 'ok'})
+
+
 def storefront_agent_answer(message, agent, shop):
     text = _normalize_question(message).lower()
     reference = re.search(r'\b(?:sfo|sfb)[a-z0-9]{6,}\b', text)
@@ -130,7 +160,7 @@ def storefront_agent_answer(message, agent, shop):
         return ('Your shop orders (stored statuses):\n'
                 + '\n'.join(f'{item.reference}: {item.network} {item.volume}, '
                             f'{item.status.replace("_", " ")}; payment '
-                            f'{item.payment_status.replace("_", " ")}. {_status_hint(item.status)}'
+                            f'{item.payment_status.replace("_", " ")}. {_order_hint(item.status)}'
                             for item in orders))
     if re.search(r'\b(balance|balances|wallet|earnings|prepaid)\b', text):
         wallet = StorefrontAgentWallet.query.filter_by(storefront_agent_id=agent.id).first()
@@ -199,7 +229,7 @@ def _database_answer(message, user):
             return ('Your storefront’s latest orders (up to 5; stored statuses):\n'
                     + '\n'.join(f'{order.reference}: {order.network} {order.volume}, '
                                 f'{order.status.replace("_", " ")}; payment '
-                                f'{order.payment_status.replace("_", " ")}. {_status_hint(order.status)}'
+                                f'{order.payment_status.replace("_", " ")}. {_order_hint(order.status)}'
                                 for order in orders))
         if re.search(r'\b(balance|wallet|earnings|money|funds)\b', text):
             wallet = StorefrontWallet.query.filter_by(storefront_id=shop.id).first()
@@ -301,7 +331,7 @@ def _account_answer(message, action, user):
         if not order:
             return 'That order was not found in your personal BDOZ orders. Check the reference or contact support.'
         return ('Your recorded order:\n' + _order_line(order) + '\n'
-                + _status_hint(order.status) + '\nThis is the stored status, not a live provider check.')
+                + _order_hint(order.status) + '\nThis is the stored status, not a live provider check.')
 
     if not action and (
         (re.search(r'\b(withdraw|withdrawal|cashout)\b', text)
@@ -359,7 +389,7 @@ def _account_answer(message, action, user):
         if not orders:
             return f'No {label} personal BDOZ orders were found. Customer-link and PMU orders are not included.'
         return (f'Your latest {label} personal BDOZ orders (up to 5):\n'
-                + '\n'.join(_order_line(order) for order in orders)
+                + '\n'.join(_order_line(order) + ' ' + _order_hint(order.status) for order in orders)
                 + '\nThese are stored statuses, not live provider checks. Customer-link and PMU orders are not included.')
 
     if re.search(r'\b(my account|my profile|my username|my email|my role|who am i)\b', text):
@@ -412,6 +442,7 @@ def api():
     if not _check_rate_limit(current_user.id):
         return jsonify({'error': 'Too many requests. Please wait a minute.'}), 429
     try:
+        original_message = message
         message = _normalize_question(message)
         follow_up = re.fullmatch(r'(?:what about|and|how about)?\s*(\d+(?:\.\d+)?)\s*gb\??', message, re.IGNORECASE)
         price_context = session.get('ai_price_context')
@@ -436,7 +467,9 @@ def api():
                       'I could not find an answer in the local guides. I can help with '
                       'supported BDOZ features and account questions, but I cannot answer '
                       'general knowledge questions. For site help, contact support at /support.')
-        response = jsonify({'reply': answer})
+        token = feedback_token(original_message, f'user:{current_user.id}',
+                               answer.startswith('I could not find an answer')) if original_message else None
+        response = jsonify({'reply': answer, 'feedback_token': token})
         response.headers['Cache-Control'] = 'no-store'
         return response
     except Exception:

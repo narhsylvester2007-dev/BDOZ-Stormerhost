@@ -163,51 +163,29 @@
             <section class="panel">
                 <div class="panel-head"><div><h2>Shop assistant</h2><p class="note">Ask about your shop orders, prepaid top-ups or wallet balances. Answers use stored data.</p></div></div>
                 <div id="shopAssistantMessages" role="log" aria-live="polite"></div>
+                <div id="shopAssistantSuggestions" aria-label="Suggested questions">
+                    <button class="button secondary" type="button" data-question="Show my recent orders">My orders</button>
+                    <button class="button secondary" type="button" data-question="What is my wallet balance?">My balance</button>
+                    <button class="button secondary" type="button" data-question="Show my topup history">My top-ups</button>
+                </div>
                 <form id="shopAssistantForm">
                     <label>Question<input name="message" maxlength="2000" required autocomplete="off"></label>
                     <button class="button form-button" type="submit">Ask</button>
+                    <button id="shopAssistantClear" class="button secondary" type="button">Clear chat</button>
                 </form>
-                <p id="shopAssistantError" class="note" role="alert"></p>
+                <p id="shopAssistantError" class="note" role="alert" hidden></p>
+                <p class="note">Chat stays in this browser session. Feedback expires after 30 days; only checked questions are shared with BDOZ administrators. Clearing chat does not delete submitted feedback. Do not share passwords or payment details.</p>
                 <p class="note">Need help from your shop owner? <a href="/dashboard/support">Open the support ticket form</a>. Nothing is sent until you submit it.</p>
             </section>
+            <script src="{{ url_for('static', filename='js/local-assistant.js') }}"></script>
             <script>
-            (function () {
-                const form = document.getElementById('shopAssistantForm');
-                const log = document.getElementById('shopAssistantMessages');
-                const error = document.getElementById('shopAssistantError');
-                form.addEventListener('submit', async function (event) {
-                    event.preventDefault();
-                    const input = form.elements.message;
-                    const message = input.value.trim();
-                    if (!message) return;
-                    error.textContent = '';
-                    const button = form.querySelector('button');
-                    button.disabled = true;
-                    try {
-                        const response = await fetch('/dashboard/assistant/chat', {
-                            method: 'POST',
-                            headers: {'Content-Type': 'application/json'},
-                            body: JSON.stringify({message: message, form_token: {{ form_token|tojson }}})
-                        });
-                        const data = await response.json();
-                        if (!response.ok || data.error) {
-                            error.textContent = data.error || 'Unable to answer. Please try again.';
-                            return;
-                        }
-                        for (const text of [message, data.reply]) {
-                            const line = document.createElement('p');
-                            line.style.whiteSpace = 'pre-wrap';
-                            line.textContent = text;
-                            log.appendChild(line);
-                        }
-                        input.value = '';
-                    } catch (e) {
-                        error.textContent = 'Network error. Please try again.';
-                    } finally {
-                        button.disabled = false;
-                    }
-                });
-            })();
+            initLocalAssistant({
+                form: 'shopAssistantForm', log: 'shopAssistantMessages', error: 'shopAssistantError',
+                clear: 'shopAssistantClear', suggestions: 'shopAssistantSuggestions',
+                historyKey: 'bdoz-shop-assistant-{{ storefront.id }}-{{ agent.id }}',
+                chatUrl: '/dashboard/assistant/chat', feedbackUrl: '/dashboard/assistant/feedback',
+                formToken: {{ form_token|tojson }}
+            });
             </script>
             {% elif page == 'assistant' %}
             <section class="panel"><p class="note">The assistant is available after your shop account is approved.</p></section>

@@ -167,6 +167,47 @@ mkdir -p ~/bdoz/tmp
 touch ~/bdoz/tmp/restart.txt
 ```
 
+### Enable assistant feedback and 30-day cleanup
+
+Back up the database and deploy the updated files before creating the feedback
+table. In cPanel Terminal, use the app root and virtualenv paths shown in Setup
+Python App (the paths below are examples):
+
+```bash
+cd /home/CPANEL_USER/bdoz
+/home/CPANEL_USER/virtualenv/bdoz/3.11/bin/python -m flask --app run migrate-ai-feedback
+```
+
+If Terminal is unavailable, select the existing BDOZ database in phpMyAdmin and
+run this instead:
+
+```sql
+CREATE TABLE IF NOT EXISTS assistant_feedback (
+  id INTEGER NOT NULL AUTO_INCREMENT,
+  token_hash VARCHAR(64) NOT NULL,
+  rating VARCHAR(10) NOT NULL,
+  unanswered BOOLEAN NOT NULL DEFAULT FALSE,
+  question TEXT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_assistant_feedback_token (token_hash),
+  KEY ix_assistant_feedback_created_at (created_at)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+In cPanel **Cron Jobs**, add a job every five minutes using the actual app root
+and virtualenv paths:
+
+```bash
+cd /home/CPANEL_USER/bdoz && /home/CPANEL_USER/virtualenv/bdoz/3.11/bin/python -m flask --app run cleanup-ai-feedback
+```
+
+The app's `.env` must be available to the cron process and contain the database
+configuration. Check cron output for errors. The job deletes feedback at the
+first run after it reaches 30 days; without it, old records can remain until a
+feedback submission or an administrator visits AI Knowledge. Restart the app
+after deployment. Feedback fails visibly if the table has not been created.
+
 ---
 
 ## 9. Point the domain document root (if required)

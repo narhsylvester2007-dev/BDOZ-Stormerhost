@@ -1,10 +1,9 @@
-const CACHE_NAME = 'bdoz-v2';
-const STATIC_CACHE = 'bdoz-static-v2';
-const API_CACHE = 'bdoz-api-v2';
-const IMAGE_CACHE = 'bdoz-images-v2';
+const CACHE_NAME = 'bdoz-v3';
+const STATIC_CACHE = 'bdoz-static-v3';
+const API_CACHE = 'bdoz-api-v3';
+const IMAGE_CACHE = 'bdoz-images-v3';
 
 const STATIC_ASSETS = [
-  '/',
   '/manifest.json',
   '/static/logo.png',
   '/static/css/style.css',
@@ -50,7 +49,7 @@ self.addEventListener('fetch', (event) => {
   const accept = request.headers.get('Accept') || '';
   const xrw = request.headers.get('X-Requested-With') || '';
 
-  if (request.method !== 'GET') return;
+  if (request.method !== 'GET' || request.mode === 'navigate') return;
 
   // Bypass SW for JSON/API/payment polling — never serve a cached 503 body
   if (

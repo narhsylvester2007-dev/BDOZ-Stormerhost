@@ -484,23 +484,23 @@
                     </div>
                 </div>
                 <div style="display:flex;gap:6px;">
-                    <button onclick="clearAIChat()" style="background:none;border:none;cursor:pointer;color:#64748b;font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;">Clear</button>
+                    <button id="aiChatClear" type="button" style="background:none;border:none;cursor:pointer;color:#64748b;font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;">Clear</button>
                     <button onclick="toggleAIWidget()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:18px;line-height:1;padding:2px 6px;">✕</button>
                 </div>
             </div>
-            <div id="aiChatMessages" style="flex:1;overflow-y:auto;padding:12px;background:#f8fafc;display:flex;flex-direction:column;gap:10px;">
-                <div style="display:flex;align-items:flex-start;gap:8px;">
-                    <img src="{{ url_for('static', filename='images/ai-widget-icon.png') }}" style="width:28px;height:28px;border-radius:8px;object-fit:cover;flex-shrink:0;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-                    <div style="width:28px;height:28px;background:#2563eb;border-radius:8px;display:none;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:bold;flex-shrink:0;">AI</div>
-                    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;border-top-left-radius:4px;padding:10px 12px;font-size:12px;color:#334155;line-height:1.4;max-width:85%;">Hello! I am your BDOZ assistant. How can I help you today?</div>
-                </div>
-            </div>
+            <div id="aiChatMessages" role="log" aria-live="polite" style="flex:1;overflow-y:auto;padding:12px;background:#f8fafc;"></div>
             <div style="padding:10px;border-top:1px solid #e2e8f0;background:#fff;">
+                <div id="aiChatSuggestions" aria-label="Suggested questions">
+                    <button type="button" data-question="Show my recent orders">My orders</button>
+                    <button type="button" data-question="What is my wallet balance?">My balance</button>
+                    <button type="button" data-question="How do I contact support?">Support</button>
+                </div>
                 <form id="aiChatForm" style="display:flex;gap:8px;">
-                    <input type="text" id="aiChatInput" placeholder="Type your question..." autocomplete="off" style="flex:1;padding:8px 12px;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;outline:none;background:#f8fafc;">
+                    <input type="text" id="aiChatInput" name="message" maxlength="2000" required placeholder="Type your question..." autocomplete="off" style="flex:1;padding:8px 12px;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;outline:none;background:#f8fafc;">
                     <button type="submit" style="padding:8px 14px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;">Send</button>
                 </form>
                 <p id="aiChatError" style="font-size:11px;color:#ef4444;margin:6px 0 0;display:none;"></p>
+                <p style="font-size:11px;color:#64748b;margin:6px 0 0;">Chat stays in this browser session. Feedback expires after 30 days; only checked questions are shared with BDOZ admins. Clearing chat does not delete submitted feedback. Do not share passwords or payment details.</p>
                 <p style="font-size:11px;color:#64748b;margin:6px 0 0;">Need human help? <a href="{{ url_for('support.index') }}">Open ticket form</a>; submit it to send.</p>
             </div>
         </div>
@@ -511,78 +511,19 @@
 
     <div id="aiWidgetToggleFallback" title="AI Assistant" style="position:fixed;bottom:24px;right:90px;z-index:10000;width:56px;height:56px;border-radius:50%;background:#2563eb;color:#fff;border:none;box-shadow:0 4px 14px rgba(37,99,235,0.35);cursor:pointer;display:none;align-items:center;justify-content:center;font-size:22px;font-weight:bold;touch-action:none;user-select:none;">AI</div>
 
+    <script src="{{ url_for('static', filename='js/local-assistant.js') }}"></script>
     <script>
     (function() {
         var widgetOpen = false;
         var widget = document.getElementById('aiWidget');
         var toggle = document.getElementById('aiWidgetToggle');
         var header = document.getElementById('aiWidgetHeader');
-        var form = document.getElementById('aiChatForm');
         var input = document.getElementById('aiChatInput');
-        var box = document.getElementById('aiChatMessages');
-        var err = document.getElementById('aiChatError');
-
-        function addMsg(text, who) {
-            var wrap = document.createElement('div');
-            wrap.style.display = 'flex';
-            wrap.style.alignItems = 'flex-start';
-            wrap.style.gap = '8px';
-            if (who === 'me') wrap.style.flexDirection = 'row-reverse';
-            var avatar = document.createElement('div');
-            avatar.style.width = '28px';
-            avatar.style.height = '28px';
-            avatar.style.borderRadius = '8px';
-            avatar.style.display = 'flex';
-            avatar.style.alignItems = 'center';
-            avatar.style.justifyContent = 'center';
-            avatar.style.color = '#fff';
-            avatar.style.fontSize = '11px';
-            avatar.style.fontWeight = 'bold';
-            avatar.style.flexShrink = '0';
-            avatar.style.background = who === 'me' ? '#1e293b' : '#2563eb';
-            if (who === 'me') {
-                avatar.textContent = 'ME';
-            } else {
-                var img = document.createElement('img');
-                img.src = "{{ url_for('static', filename='images/ai-widget-icon.png') }}";
-                img.style.width = '28px';
-                img.style.height = '28px';
-                img.style.borderRadius = '8px';
-                img.style.objectFit = 'cover';
-                img.style.flexShrink = '0';
-                img.onerror = function() {
-                    avatar.removeChild(img);
-                    avatar.textContent = 'AI';
-                };
-                avatar.appendChild(img);
-            }
-            var bubble = document.createElement('div');
-            var isError = who === 'ai' && /something went wrong|not configured|Network error/i.test(text);
-            var isTicket = who === 'ai' && /ticket #\d+/i.test(text);
-            bubble.style.background = who === 'me' ? '#2563eb' : (isError ? '#fef2f2' : (isTicket ? '#f0fdf4' : '#fff'));
-            bubble.style.border = isError ? '1px solid #fecaca' : (isTicket ? '1px solid #bbf7d0' : (who === 'me' ? 'none' : '1px solid #e2e8f0'));
-            bubble.style.color = who === 'me' ? '#fff' : (isError ? '#b91c1c' : (isTicket ? '#166534' : '#334155'));
-            bubble.style.borderRadius = who === 'me' ? '12px' : '12px';
-            bubble.style.borderTopLeftRadius = who === 'me' ? '12px' : '4px';
-            bubble.style.borderTopRightRadius = who === 'me' ? '4px' : '12px';
-            bubble.style.padding = '10px 12px';
-            bubble.style.fontSize = '12px';
-            bubble.style.lineHeight = '1.4';
-            bubble.style.maxWidth = '85%';
-            bubble.style.wordBreak = 'break-word';
-            bubble.style.whiteSpace = 'pre-wrap';
-            bubble.textContent = text;
-            wrap.appendChild(avatar);
-            wrap.appendChild(bubble);
-            box.appendChild(wrap);
-            box.scrollTop = box.scrollHeight;
-        }
-
-        window.clearAIChat = function() {
-            fetch('/ai-chat/reset', {method: 'POST'})
-            box.innerHTML = '';
-            addMsg('Chat cleared. How can I help you?', 'ai');
-        };
+        initLocalAssistant({
+            form: 'aiChatForm', log: 'aiChatMessages', error: 'aiChatError', clear: 'aiChatClear',
+            suggestions: 'aiChatSuggestions', historyKey: 'bdoz-assistant-user-{{ current_user.id }}',
+            chatUrl: '/ai-chat/api', feedbackUrl: '/ai-chat/feedback', resetUrl: '/ai-chat/reset'
+        });
 
         window.toggleAIWidget = function() {
             widgetOpen = !widgetOpen;
@@ -604,33 +545,6 @@
             window.toggleAIWidget();
         });
 
-        form.addEventListener('submit', function(e) {
-            e.preventDefault();
-            var text = input.value.trim();
-            if (!text) return;
-            input.value = '';
-            err.style.display = 'none';
-            addMsg(text, 'me');
-            fetch('/ai-chat/api', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({message: text})
-            })
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (data.error) {
-                    err.textContent = data.error;
-                    err.style.display = 'block';
-                    return;
-                }
-                addMsg(data.reply || 'No reply.', 'ai');
-            })
-            .catch(function() {
-                err.textContent = 'Network error. Please try again.';
-                err.style.display = 'block';
-                addMsg('Sorry, I could not reach the AI right now.', 'ai');
-            });
-        });
     })();
     </script>
     {% endif %}

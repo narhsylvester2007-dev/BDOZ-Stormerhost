@@ -1,11 +1,12 @@
 import os
 import unittest
+from datetime import datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
 from app import create_app, db
 from app.models import (
-    BundlePrice, KnowledgeBase, SiteConfig, Storefront, StorefrontAgent,
+    AssistantFeedback, BundlePrice, KnowledgeBase, SiteConfig, Storefront, StorefrontAgent,
     StorefrontAgentTopup, StorefrontAgentWallet, StorefrontApplication,
     StorefrontOrder, StorefrontWallet, SupportTicket, Transaction, User, Wallet, WithdrawalRequest,
 )
@@ -79,6 +80,7 @@ class LocalAiTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn(b'read-only', page.data)
         self.assertNotIn(b'showActionButtons', page.data)
+        self.assertEqual(page.data.count(b"form: 'chatForm'"), 1)
         response = self.ask('What is my wallet balance?')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
@@ -310,6 +312,14 @@ class LocalAiTests(unittest.TestCase):
         self.assertEqual(wallet.headers['Cache-Control'], 'no-store')
         self.assertIn('12.00', wallet.json['reply'])
         self.assertNotIn('999.00', wallet.json['reply'])
+        vote = {'token': wallet.json['feedback_token'], 'rating': 'helpful', 'share_question': False}
+        self.assertEqual(client.post('/dashboard/assistant/feedback', base_url=url, json=vote).status_code, 403)
+        vote['form_token'] = token
+        self.assertEqual(client.post('/dashboard/assistant/feedback', base_url=url, json=vote).status_code, 200)
+        self.assertIsNone(AssistantFeedback.query.one().question)
+        self.login(self.alice)
+        vote['token'] = self.ask('my wallet balance').json['feedback_token']
+        self.assertEqual(client.post('/dashboard/assistant/feedback', base_url=url, json=vote).status_code, 400)
         self.assertIn('SFOALICE123456', ask_shop('show my orders').json['reply'])
         self.assertIn('No matching', ask_shop('SFOOTHER123456').json['reply'])
         self.assertIn('SFTALICE123456', ask_shop('SFTALICE123456').json['reply'])
@@ -334,6 +344,80 @@ class LocalAiTests(unittest.TestCase):
         self.assertEqual(SupportTicket.query.count(), 0)
         self.assertEqual(self.client.get('/support').status_code, 200)
         self.assertEqual(SupportTicket.query.count(), 0)
+
+    def test_feedback_requires_consent_for_question_and_is_account_scoped(self):
+        self.login(self.alice)
+        question = 'What is the capital of Ghana?'
+        response = self.ask(question)
+        token = response.json['feedback_token']
+        self.assertEqual(AssistantFeedback.query.count(), 0)
+        self.login(self.bob)
+        self.assertEqual(self.client.post('/ai-chat/feedback', json={
+            'token': token, 'rating': 'unhelpful', 'share_question': True,
+        }).status_code, 400)
+        self.login(self.alice)
+        feedback = {'token': token, 'rating': 'unhelpful', 'share_question': False}
+        self.assertEqual(self.client.post('/ai-chat/feedback', json=feedback).status_code, 200)
+        entry = AssistantFeedback.query.one()
+        self.assertIsNone(entry.question)
+        self.assertTrue(entry.unanswered)
+        self.assertEqual(self.client.post('/ai-chat/feedback', json=feedback).status_code, 400)
+        second = self.ask(question).json['feedback_token']
+        self.assertEqual(self.client.post('/ai-chat/feedback', json={
+            'token': second, 'rating': 'unhelpful', 'share_question': 'false',
+        }).status_code, 400)
+        self.assertEqual(self.client.post('/ai-chat/feedback', json={
+            'token': second, 'rating': 'unhelpful', 'share_question': True,
+        }).status_code, 200)
+        self.assertEqual(AssistantFeedback.query.filter_by(question=question).count(), 1)
+        self.login(self.bob)
+        self.assertNotEqual(self.client.get('/admin/ai-knowledge').status_code, 200)
+        self.login(self.admin)
+        dashboard = self.client.get('/admin/ai-knowledge')
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn(question.encode(), dashboard.data)
+        self.assertIn(b'2', dashboard.data)
+
+    def test_shared_feedback_is_escaped_in_admin_dashboard(self):
+        self.login(self.alice)
+        question = '<script>alert(1)</script>'
+        token = self.ask(question).json['feedback_token']
+        self.assertEqual(self.client.post('/ai-chat/feedback', json={
+            'token': token, 'rating': 'unhelpful', 'share_question': True,
+        }).status_code, 200)
+        self.login(self.admin)
+        dashboard = self.client.get('/admin/ai-knowledge')
+        self.assertIn(b'&lt;script&gt;alert(1)&lt;/script&gt;', dashboard.data)
+        self.assertNotIn(question.encode(), dashboard.data)
+
+    def test_feedback_retention_cleanup(self):
+        db.session.add_all([
+            AssistantFeedback(token_hash='old', rating='helpful', question='old question',
+                              created_at=datetime.utcnow() - timedelta(days=31)),
+            AssistantFeedback(token_hash='new', rating='unhelpful', question='recent question',
+                              created_at=datetime.utcnow() - timedelta(days=1)),
+        ])
+        db.session.commit()
+        result = self.app.test_cli_runner().invoke(args=['cleanup-ai-feedback'])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual([x.question for x in AssistantFeedback.query.all()], ['recent question'])
+        db.session.remove()
+        AssistantFeedback.__table__.drop(db.engine)
+        self.assertEqual(self.app.test_cli_runner().invoke(args=['migrate-ai-feedback']).exit_code, 0)
+        self.assertEqual(AssistantFeedback.query.count(), 0)
+
+    def test_order_troubleshooting_uses_stored_order_status(self):
+        self.login(self.alice)
+        order = Transaction.query.filter_by(reference='BDOZ_AAAA').one()
+        order.status = 'completed'
+        db.session.commit()
+        reply = self.ask('My data was not delivered BDOZ_AAAA').json['reply']
+        self.assertIn('check the recipient', reply)
+        self.assertIn('stored status', reply)
+        self.assertIn('not a live provider check', reply)
+        order.status = 'failed'
+        db.session.commit()
+        self.assertIn('before trying again', self.ask('BDOZ_AAAA').json['reply'])
 
     def test_topups_withdrawals_and_tickets_are_user_scoped(self):
         for user_id, suffix in ((self.alice, 'ALICE'), (self.bob, 'BOB')):
