@@ -30,6 +30,7 @@
     {% for i in range(24) %}<span style="left:{{ (i * 43) % 100 }}%;animation-duration:{{ 6 + (i % 5) }}s;animation-delay:-{{ (i * 7) % 10 }}s"></span>{% endfor %}
 </div>
 <section class="seasonal-banner {% if seasonal_theme == 'christmas' %}christmas{% elif seasonal_theme == 'new_year' %}new-year{% else %}new-month{% endif %}{% if seasonal_storefront_style %} storefront-seasonal{% endif %}" {% if seasonal_storefront_style %}data-design="{{ seasonal_storefront_style.design }}" style="--seasonal-color:{{ seasonal_storefront_style.color }};--seasonal-accent:{{ seasonal_storefront_style.accent }}"{% endif %} aria-label="Seasonal greeting">
+    {% if bdoz_seasonal_dashboard|default(false) %}<div class="bdoz-seasonal-art" aria-hidden="true"><span>{% if seasonal_theme == 'christmas' %}&#10052;{% else %}&#10024;{% endif %}</span></div>{% endif %}
     <span class="seasonal-icon" aria-hidden="true">{% if seasonal_theme == 'christmas' %}&#10052;{% else %}&#10024;{% endif %}</span>
     <div class="seasonal-copy">
         <p class="seasonal-eyebrow">A little celebration from {{ seasonal_brand }}</p>

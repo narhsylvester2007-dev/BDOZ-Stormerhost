@@ -428,6 +428,30 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
         self.assertEqual(client.post('/admin/seasonal-theme', data=data).status_code, 400)
         self.assertEqual(load_settings('dashboard_seasonal_theme', date(2026, 1, 1))['active_theme'], 'new_year')
 
+    def test_bdoz_seasonal_dashboard_styling_is_scoped(self):
+        from app.models import SiteConfig
+
+        client = self.admin_client()
+        for theme in ('christmas', 'new_month', 'new_year'):
+            with self.subTest(theme=theme):
+                SiteConfig.set('dashboard_seasonal_theme', theme)
+                db.session.commit()
+                page = client.get('/')
+                self.assertEqual(page.status_code, 200)
+                self.assertIn(f'data-seasonal-theme="{theme}"'.encode(), page.data)
+                self.assertIn(b'--seasonal-sidebar:', page.data)
+                self.assertIn(b'class="bdoz-seasonal-art" aria-hidden="true"', page.data)
+                self.assertIn(b'bdoz-seasonal-stat', page.data)
+                self.assertIn(b'id="buyBtn"', page.data)
+                self.assertNotIn(b'class="bdoz-seasonal-art"', client.get('/landing').data)
+                self.assertNotIn(b'--seasonal-sidebar:', self.client.get('/', base_url=self.shop_url).data)
+        SiteConfig.set('dashboard_seasonal_theme', 'off')
+        db.session.commit()
+        page = client.get('/')
+        self.assertNotIn(b'--seasonal-sidebar:', page.data)
+        self.assertNotIn(b'class="bdoz-seasonal-art"', page.data)
+        self.assertIn(b'id="buyBtn"', page.data)
+
     def test_customer_sms_preview_and_send_include_both_order_types_and_recorded_payers(self):
         from app.models import MomoReminderOrder, MomoReminderPayer, SmsBroadcast, SmsBroadcastRecipient
         from app.services.sms_broadcast import process_sms_broadcasts
