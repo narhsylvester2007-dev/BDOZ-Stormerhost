@@ -1,0 +1,28 @@
+{% if seasonal_theme in ('christmas', 'new_month') %}
+<style>
+    .seasonal-banner { position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;gap:18px;margin:0 0 22px;padding:22px 24px;border:1px solid rgba(255,255,255,.25);border-radius:20px;color:#fff;box-shadow:0 12px 30px rgba(15,23,42,.14); }
+    .seasonal-banner.christmas { background:linear-gradient(115deg,#124b3e,#176b52 55%,#a62b38); }
+    .seasonal-banner.new-month { background:linear-gradient(115deg,#25246c,#4858a8 55%,#9d5a92); }
+    [data-seasonal-theme="christmas"] #sidebar, body[data-seasonal-theme="christmas"] .sidebar { box-shadow:inset 4px 0 #b84048; }
+    [data-seasonal-theme="new_month"] #sidebar, body[data-seasonal-theme="new_month"] .sidebar { box-shadow:inset 4px 0 #a88bdd; }
+    [data-seasonal-theme="christmas"] > div > header, body[data-seasonal-theme="christmas"] .topbar { box-shadow:inset 0 -3px #a5434d; }
+    [data-seasonal-theme="new_month"] > div > header, body[data-seasonal-theme="new_month"] .topbar { box-shadow:inset 0 -3px #9f82d0; }
+    .seasonal-banner::after { content:"";position:absolute;z-index:-1;right:-34px;top:-85px;width:210px;height:210px;border:1px solid rgba(255,255,255,.2);border-radius:50%;box-shadow:0 0 0 25px rgba(255,255,255,.05),0 0 0 50px rgba(255,255,255,.04);pointer-events:none; }
+    .seasonal-icon { flex:0 0 50px;width:50px;height:50px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.3);border-radius:15px;background:rgba(255,255,255,.14);font-size:26px;animation:seasonal-float 3s ease-in-out infinite; }
+    .seasonal-copy { min-width:0; }
+    .seasonal-eyebrow { margin:0 0 5px;color:#fff;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85; }
+    .seasonal-title { margin:0;color:#fff;font-size:clamp(20px,4vw,27px);font-weight:800;line-height:1.15; }
+    .seasonal-message { margin:6px 0 0;color:#fff;font-size:13px;line-height:1.5;opacity:.9; }
+    @keyframes seasonal-float { 50% { transform:translateY(-4px) rotate(4deg); } }
+    @media (max-width:480px) { .seasonal-banner { padding:18px;gap:12px; } .seasonal-icon { flex-basis:42px;width:42px;height:42px;font-size:22px; } }
+    @media (prefers-reduced-motion:reduce) { .seasonal-icon { animation:none; } }
+</style>
+<section class="seasonal-banner {% if seasonal_theme == 'christmas' %}christmas{% else %}new-month{% endif %}" aria-label="Seasonal greeting">
+    <span class="seasonal-icon" aria-hidden="true">{% if seasonal_theme == 'christmas' %}&#10052;{% else %}&#10024;{% endif %}</span>
+    <div class="seasonal-copy">
+        <p class="seasonal-eyebrow">A little celebration from BDOZ</p>
+        <h2 class="seasonal-title">{% if seasonal_theme == 'christmas' %}Merry Christmas!{% else %}Happy New Month!{% endif %}</h2>
+        <p class="seasonal-message">{% if seasonal_theme == 'christmas' %}Wishing you a season full of joy and connection.{% else %}Here's to new opportunities and a wonderful month ahead.{% endif %}</p>
+    </div>
+</section>
+{% endif %}

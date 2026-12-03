@@ -264,7 +264,10 @@ function updateCatalog() {
         card.hidden = visibleInNetwork === 0;
     });
     const selected = document.querySelector('input[name="bundle_choice"]:checked');
-    if (selected && selected.closest('.bundle-choice').hidden) selected.checked = false;
+    if (selected && selected.closest('.bundle-choice').hidden) {
+        selected.checked = false;
+        window.setDeliveryNetwork('');
+    }
     updateSummary();
     document.getElementById('bundleCount').textContent = visibleCount + (visibleCount === 1 ? ' plan' : ' plans');
     document.getElementById('bundleNoResults').hidden = visibleCount > 0;

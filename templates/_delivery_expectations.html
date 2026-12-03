@@ -1,7 +1,39 @@
-<section aria-label="Delivery expectations" style="margin:12px 0;padding:12px;border:1px solid currentColor;border-radius:12px;font-size:13px;line-height:1.5;">
+<style>
+    .delivery-expectations { margin:12px 0;padding:12px;border:1px solid currentColor;border-radius:12px;font-size:13px;line-height:1.5;animation:delivery-appear .3s ease-out; }
+    .delivery-expectations p[data-delivery-network] { animation:delivery-appear .3s ease-out; }
+    .delivery-expectations[hidden], .delivery-expectations p[hidden] { display:none; }
+    @keyframes delivery-appear { from { opacity:0;transform:translateY(-6px); } to { opacity:1;transform:translateY(0); } }
+    @media (prefers-reduced-motion:reduce) { .delivery-expectations, .delivery-expectations p[data-delivery-network] { animation:none; } }
+</style>
+<section class="delivery-expectations" aria-label="Delivery expectations" aria-live="polite" hidden>
     <strong>Delivery expectations</strong>
-    <p style="margin:6px 0;">MTN: Delivery times vary. Orders may arrive sooner, but some can take several hours.</p>
-    <p style="margin:6px 0;">AT: Instant delivery is expected, but delays can occur.</p>
-    <p style="margin:6px 0;">Telecel: Delivery times vary.</p>
+    <p data-delivery-network="MTN" style="margin:6px 0;" hidden>MTN: Delivery times vary. Orders may arrive sooner, but some can take several hours.</p>
+    <p data-delivery-network="AT" style="margin:6px 0;" hidden>AT: Instant delivery is expected, but delays can occur.</p>
+    <p data-delivery-network="TEL" style="margin:6px 0;" hidden>Telecel: Delivery times vary.</p>
     <p style="margin:6px 0 0;">These estimates are not live status updates. <a href="{{ delivery_tracking_url }}" style="color:inherit;text-decoration:underline;">Track your order</a> after checkout.</p>
 </section>
+<script>
+    window.setDeliveryNetwork = function (network) {
+        const notice = document.querySelector('.delivery-expectations');
+        const messages = notice.querySelectorAll('[data-delivery-network]');
+        let matched = false;
+        messages.forEach(function (message) {
+            const selected = message.dataset.deliveryNetwork === network;
+            message.hidden = !selected;
+            matched = matched || selected;
+        });
+        notice.hidden = !matched;
+    };
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('.network-btn');
+        if (button && button.id.startsWith('net_')) window.setDeliveryNetwork(button.id.slice(4));
+    });
+    document.addEventListener('change', function (event) {
+        if (event.target.name === 'bundle') {
+            window.setDeliveryNetwork(event.target.value.split('|')[0]);
+        } else if (event.target.name === 'bundle_choice') {
+            const choice = event.target.closest('[data-network]');
+            window.setDeliveryNetwork(choice ? choice.dataset.network : '');
+        }
+    });
+</script>

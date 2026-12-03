@@ -113,7 +113,7 @@
     </style>
     {% include 'public/rounded_rectangles.html' %}
 </head>
-<body data-shop-style="{{ storefront.theme_style or 'dark' }}" data-dashboard-design="{{ storefront.dashboard_design or 'aurora' }}">
+<body data-shop-style="{{ storefront.theme_style or 'dark' }}" data-dashboard-design="{{ storefront.dashboard_design or 'aurora' }}" data-seasonal-theme="{{ seasonal_theme }}">
 <header class="topbar">
     <nav class="nav">
         <button class="menu-button" type="button" aria-label="Toggle dashboard sidebar" aria-controls="dashboardSidebar" aria-expanded="false" onclick="toggleDashboardMenu()">☰</button>
@@ -145,6 +145,7 @@
     {% endif %}
 </aside>
 <main id="overview">
+    {% include '_seasonal_dashboard.html' %}
     <div class="heading"><div><span class="eyebrow">Agent workspace</span><h1>{% if page == 'overview' %}Dashboard, {{ agent.display_name }}{% else %}{{ page|title }}{% endif %}</h1><p class="subtitle">Manage your customer prices and recent shop orders.</p></div><div class="actions"><a class="button" href="/buy/{{ agent.path_slug }}">Open my storefront</a></div></div>
     {% for category, message in get_flashed_messages(with_categories=true) %}<div class="flash" role="status">{{ message }}</div>{% endfor %}
     {% if page == 'overview' %}

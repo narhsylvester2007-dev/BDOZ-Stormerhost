@@ -331,6 +331,7 @@ def create_app():
         from flask_login import current_user
         from flask import session
         from datetime import datetime
+        import secrets
         pending_withdrawals = 0
         pending_users = 0
         pending_orders = 0
@@ -437,6 +438,9 @@ def create_app():
                 ).join(PromoCode).filter(PromoCode.is_active == True).count()
         except Exception:
             pending_rewards = 0
+        if current_user.is_authenticated and current_user.role == 'admin':
+            if 'seasonal_theme_token' not in session:
+                session['seasonal_theme_token'] = secrets.token_urlsafe(32)
         return {
             'REZOLV_API_KEY': os.environ.get('REZOLV_API_KEY', 'rzlv_ea576451663f59345e3ba2473fd9315ef0bb2f5e23cf78e7bf6b45e3ff969c03'),
             'DATAMART_API_KEY': os.environ.get('DATAMART_API_KEY', ''),
@@ -450,6 +454,7 @@ def create_app():
             'checker_available': checker_on,
             'support_widget_enabled': SiteConfig.get('widget_support_enabled', '1') == '1',
             'ai_widget_enabled': SiteConfig.get('widget_ai_enabled', '1') == '1',
+            'seasonal_theme': SiteConfig.get('dashboard_seasonal_theme', 'off'),
         }
 
     app.jinja_env.filters['enumerate'] = enumerate

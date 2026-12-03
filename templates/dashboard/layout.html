@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block footer %}{% endblock %}
 {% block content %}
-<div class="flex h-screen overflow-hidden">
+<div class="flex h-screen overflow-hidden" data-seasonal-theme="{{ seasonal_theme }}">
 
     <!-- Sidebar Overlay (mobile) -->
     <div id="sidebarOverlay" onclick="toggleSidebar()"
@@ -390,6 +390,7 @@
 
         <main class="flex-1 overflow-y-auto">
             <div class="p-6">
+            {% include '_seasonal_dashboard.html' %}
             {% block page_content %}{% endblock %}
             </div>
             <footer class="px-6 py-4 border-t border-slate-100 text-center text-xs text-slate-400">

@@ -3217,6 +3217,25 @@ def toggle_maintenance():
     return redirect(url_for('dashboard.index'))
 
 
+@dashboard_bp.route('/admin/seasonal-theme', methods=['POST'])
+@login_required
+def set_seasonal_theme():
+    import hmac
+    if current_user.role != 'admin':
+        return jsonify({'error': 'Unauthorized'}), 403
+    token = session.get('seasonal_theme_token', '')
+    if not token or not hmac.compare_digest(token, request.form.get('form_token', '')):
+        return jsonify({'error': 'The form expired. Reload the page and try again.'}), 403
+    theme = request.form.get('theme', '')
+    if theme not in ('off', 'christmas', 'new_month'):
+        return jsonify({'error': 'Invalid seasonal theme.'}), 400
+    from app.models import SiteConfig
+    SiteConfig.set('dashboard_seasonal_theme', theme)
+    db.session.commit()
+    flash('Seasonal dashboard theme updated.', 'completed')
+    return redirect(url_for('dashboard.index'))
+
+
 @dashboard_bp.route('/admin/widgets/<widget_name>', methods=['POST'])
 @login_required
 def toggle_widget(widget_name):

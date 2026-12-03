@@ -190,7 +190,7 @@
     </style>
     {% include 'public/rounded_rectangles.html' %}
 </head>
-<body data-shop-style="{{ storefront.theme_style or 'dark' }}" data-dashboard-design="{{ storefront.dashboard_design or 'aurora' }}">
+<body data-shop-style="{{ storefront.theme_style or 'dark' }}" data-dashboard-design="{{ storefront.dashboard_design or 'aurora' }}" data-seasonal-theme="{{ seasonal_theme }}">
 <header class="topbar">
     <nav class="nav">
         <button class="menu-button" type="button" aria-label="Show dashboard sidebar" aria-controls="dashboardSidebar" aria-expanded="false" onclick="toggleDashboardMenu()">☰</button>
@@ -228,6 +228,7 @@
     {% endif %}
 </aside>
 <main id="overview">
+    {% include '_seasonal_dashboard.html' %}
     <div class="heading">
         <div><span class="eyebrow">Store management</span><h1>{{ {'overview':'Dashboard','manage-users':'Manage Users','all-orders':'Wallet Purchase','withdrawals':'Withdrawals','audit-log':'Audit Log','order-status':'Order Status','bundle-status':'Bundle Status','support-tickets':'Support Tickets','promo-codes':'Promo Codes','bundle-prices':'Bundle Prices'}.get(page, page|title) }}</h1><p class="subtitle">Manage {{ storefront.name }} from your shop workspace.</p></div>
         <div class="heading-actions"><a class="button secondary" href="/dashboard/settings">Shop colors &amp; design</a><a class="button secondary" href="/dashboard/catalog">Manage bundles</a><a class="button" href="/dashboard/agents">Manage agents</a></div>

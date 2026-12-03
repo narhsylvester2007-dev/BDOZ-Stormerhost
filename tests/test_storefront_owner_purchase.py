@@ -115,6 +115,7 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
                 self.assertIn(b'Telecel: Delivery times vary.', response.data)
                 self.assertIn(f'href="{tracking}"'.encode(), response.data)
                 self.assertIn(b'not live status updates', response.data)
+                self.assertIn(b'aria-label="Delivery expectations" aria-live="polite" hidden', response.data)
 
     def test_delivery_expectations_on_storefront_checkouts(self):
         from app.models import StorefrontAgentPrice
@@ -149,6 +150,60 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'MTN: Delivery times vary.', response.data)
         self.assertIn(b'href="/dashboard/track-order"', response.data)
+
+    def test_admin_selects_seasonal_dashboard_theme(self):
+        from app.models import SiteConfig
+
+        client = self.admin_client()
+        page = client.get('/')
+        self.assertNotIn(b'aria-label="Seasonal greeting"', page.data)
+        with client.session_transaction() as session:
+            token = session['seasonal_theme_token']
+        self.assertEqual(client.post('/admin/seasonal-theme', data={
+            'theme': 'christmas', 'form_token': 'wrong',
+        }).status_code, 403)
+        self.assertEqual(client.post('/admin/seasonal-theme', data={
+            'theme': 'invalid', 'form_token': token,
+        }).status_code, 400)
+        self.assertEqual(client.post('/admin/seasonal-theme', data={
+            'theme': 'christmas', 'form_token': token,
+        }).status_code, 302)
+        self.assertEqual(SiteConfig.get('dashboard_seasonal_theme'), 'christmas')
+        self.assertIn(b'Merry Christmas!', client.get('/').data)
+        self.assertIn(b'Merry Christmas!', self.client.get('/dashboard/all-orders', base_url=self.shop_url).data)
+
+        agent = StorefrontAgent(
+            storefront_id=self.shop_id, display_name='Agent', email='seasonal@example.test',
+            path_slug='seasonal', password_hash='x', status='active',
+        )
+        db.session.add(agent)
+        db.session.commit()
+        with self.client.session_transaction(base_url=self.shop_url) as session:
+            session.pop('storefront_owner_id', None)
+            session.pop('storefront_owner_storefront_id', None)
+            session['storefront_agent_id'] = agent.id
+            session['storefront_agent_storefront_id'] = self.shop_id
+        self.assertIn(b'Merry Christmas!', self.client.get('/dashboard', base_url=self.shop_url).data)
+
+        self.assertEqual(client.post('/admin/seasonal-theme', data={
+            'theme': 'new_month', 'form_token': token,
+        }).status_code, 302)
+        self.assertIn(b'Happy New Month!', client.get('/').data)
+        self.assertIn(b'Happy New Month!', self.client.get('/dashboard', base_url=self.shop_url).data)
+        self.assertEqual(client.post('/admin/seasonal-theme', data={
+            'theme': 'off', 'form_token': token,
+        }).status_code, 302)
+        self.assertNotIn(b'aria-label="Seasonal greeting"', client.get('/').data)
+        self.assertNotIn(b'aria-label="Seasonal greeting"', self.client.get('/dashboard', base_url=self.shop_url).data)
+
+        with client.session_transaction() as session:
+            session['_user_id'] = str(self.owner_id)
+        from flask import g
+        g.pop('_login_user', None)
+        self.assertEqual(client.post('/admin/seasonal-theme', data={
+            'theme': 'christmas', 'form_token': token,
+        }).status_code, 403)
+        self.assertEqual(SiteConfig.get('dashboard_seasonal_theme'), 'off')
 
     def test_customer_sms_preview_and_send_include_both_order_types_and_recorded_payers(self):
         from app.models import MomoReminderOrder, MomoReminderPayer, SmsBroadcast, SmsBroadcastRecipient
