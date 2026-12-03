@@ -308,7 +308,8 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
             self.assertIn(b'Happy New Year!', page.data)
             self.assertIn(b'Cheers &lt;everyone&gt;!', page.data)
             self.assertIn(b'celebration-original.wav', page.data)
-            self.assertIn(b'aria-label="Music volume"', page.data)
+            self.assertIn(b'aria-label="Play celebration music"', page.data)
+            self.assertNotIn(b'aria-label="Music volume"', page.data)
             self.assertIn(b'class="seasonal-confetti" aria-hidden="true"', page.data)
             self.assertIn(b'prefers-reduced-motion:reduce', page.data)
         settings = self.client.get('/dashboard/settings', base_url=self.shop_url)
@@ -330,7 +331,7 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
         settings = self.client.get('/dashboard/settings', base_url=self.shop_url)
         self.assertIn(b'value="new_year" selected', settings.data)
         self.assertNotIn(b'aria-label="Seasonal greeting"', settings.data)
-        self.assertNotIn(b'aria-label="Music volume"', settings.data)
+        self.assertNotIn(b'aria-label="Play celebration music"', settings.data)
 
     def test_all_seasonal_themes_have_music_and_confetti(self):
         for theme, audio in (
@@ -345,7 +346,9 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
                 for path in ('/', '/dashboard'):
                     page = self.client.get(path, base_url=self.shop_url)
                     self.assertIn(audio.encode(), page.data)
-                    self.assertIn(b'aria-label="Music volume"', page.data)
+                    music_name = 'Christmas music' if theme == 'christmas' else 'celebration music'
+                    self.assertIn(f'aria-label="Play {music_name}"'.encode(), page.data)
+                    self.assertNotIn(b'aria-label="Music volume"', page.data)
                     self.assertIn(b'class="seasonal-confetti" aria-hidden="true"', page.data)
 
     def test_storefront_owner_controls_seasonal_colours_and_design(self):
