@@ -329,7 +329,7 @@ def create_app():
     @app.context_processor
     def inject_globals():
         from flask_login import current_user
-        from flask import session
+        from flask import g, session
         from datetime import datetime
         import secrets
         pending_withdrawals = 0
@@ -454,7 +454,10 @@ def create_app():
             'checker_available': checker_on,
             'support_widget_enabled': SiteConfig.get('widget_support_enabled', '1') == '1',
             'ai_widget_enabled': SiteConfig.get('widget_ai_enabled', '1') == '1',
-            'seasonal_theme': SiteConfig.get('dashboard_seasonal_theme', 'off'),
+            'seasonal_theme': SiteConfig.get(
+                f'storefront_seasonal_theme_{g.storefront.id}'
+                if getattr(g, 'storefront', None) else 'dashboard_seasonal_theme', 'off'
+            ),
         }
 
     app.jinja_env.filters['enumerate'] = enumerate

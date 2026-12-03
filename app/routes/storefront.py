@@ -11,7 +11,7 @@ from io import BytesIO
 from types import SimpleNamespace
 import warnings
 
-from flask import Blueprint, Response, current_app, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -2759,6 +2759,24 @@ def _serve_storefront_path(shop):
             form_token=session.get(_agent_csrf_key(shop)) or _new_agent_csrf_token(shop),
         )
 
+    if path == 'dashboard/seasonal-theme' and request.method == 'POST':
+        owner = _shop_owner_for_session(shop)
+        if not owner:
+            return jsonify({'error': 'Only the shop owner can change the seasonal theme.'}), 403
+        if not _valid_agent_csrf(shop):
+            return jsonify({'error': 'The form expired. Reload the page and try again.'}), 403
+        theme = request.form.get('theme', '')
+        if theme not in ('off', 'christmas', 'new_month'):
+            return jsonify({'error': 'Invalid seasonal theme.'}), 400
+        SiteConfig.set(f'storefront_seasonal_theme_{shop.id}', theme)
+        _record_storefront_activity(
+            shop.id, 'owner', owner.id, 'seasonal_theme_updated',
+            f'Seasonal theme changed to {theme}.',
+        )
+        db.session.commit()
+        flash('Seasonal theme updated.', 'success')
+        return redirect('/dashboard/settings')
+
     dashboard_pages = {
         'dashboard': 'overview',
         'dashboard/orders': 'orders',
@@ -3656,6 +3674,7 @@ def _serve_storefront_path(shop):
 
 @storefront_bp.before_app_request
 def serve_storefront_host():
+    g.pop('storefront', None)
     if (
         request.path.startswith('/static/')
         or request.path == '/admin/repair-order-retry-columns'
@@ -3683,6 +3702,7 @@ def serve_storefront_host():
         ).first()
     if shop is None:
         return None
+    g.storefront = shop
     return _serve_storefront_path(shop)
 
 

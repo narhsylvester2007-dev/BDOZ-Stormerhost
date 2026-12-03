@@ -18,30 +18,67 @@
         const button = widget.querySelector('button');
         const label = widget.querySelector('.christmas-music-label');
         const status = widget.querySelector('.christmas-music-status');
+        const preferenceKey = 'bdoz_christmas_music';
+        let storageMessage = '';
+        let playbackMessage = '';
         audio.volume = 0.35;
+        function showStatus() {
+            status.textContent = [playbackMessage, storageMessage].filter(Boolean).join(' ');
+        }
+        function savePreference(value) {
+            try {
+                localStorage.setItem(preferenceKey, value);
+                storageMessage = '';
+            } catch (error) {
+                storageMessage = 'Your music preference could not be saved in this browser.';
+            }
+            showStatus();
+        }
         function setPlaying(playing) {
             button.setAttribute('aria-pressed', String(playing));
             label.textContent = playing ? 'Pause Christmas music' : 'Play Christmas music';
         }
-        button.addEventListener('click', async function () {
-            if (!audio.paused) {
-                audio.pause();
-                return;
-            }
-            status.textContent = '';
+        async function startMusic(manual) {
+            button.disabled = true;
+            playbackMessage = '';
+            showStatus();
             try {
                 await audio.play();
+                if (manual) savePreference('playing');
             } catch (error) {
                 setPlaying(false);
-                status.textContent = 'Music could not be played. Please try again.';
+                playbackMessage = error.name === 'NotAllowedError'
+                    ? (manual ? 'Your browser blocked playback. Please try again.'
+                        : 'Your browser blocked automatic playback. Tap Play to listen.')
+                    : 'Music could not be played. Please try again.';
+                showStatus();
+            } finally {
+                button.disabled = false;
             }
+        }
+        button.addEventListener('click', function () {
+            if (!audio.paused) {
+                audio.pause();
+                savePreference('paused');
+                return;
+            }
+            startMusic(true);
         });
         audio.addEventListener('play', function () { setPlaying(true); });
         audio.addEventListener('pause', function () { setPlaying(false); });
         audio.addEventListener('error', function () {
             setPlaying(false);
-            status.textContent = 'Music could not be loaded. Please try again.';
+            playbackMessage = 'Music could not be loaded. Please try again.';
+            showStatus();
         });
+        let preference;
+        try {
+            preference = localStorage.getItem(preferenceKey);
+        } catch (error) {
+            storageMessage = 'Your music preference could not be loaded in this browser.';
+            showStatus();
+        }
+        if (preference !== 'paused') startMusic(false);
     })();
 </script>
 {% endif %}

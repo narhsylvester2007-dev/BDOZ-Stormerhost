@@ -170,18 +170,31 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
         }).status_code, 302)
         self.assertEqual(SiteConfig.get('dashboard_seasonal_theme'), 'christmas')
         self.assertIn(b'Merry Christmas!', client.get('/').data)
-        self.assertIn(b'Merry Christmas!', self.client.get('/dashboard/all-orders', base_url=self.shop_url).data)
-        for page in (client.get('/landing'), self.client.get('/', base_url=self.shop_url),
-                     client.get('/'), self.client.get('/dashboard/all-orders', base_url=self.shop_url)):
+        for page in (self.client.get('/', base_url=self.shop_url),
+                     self.client.get('/dashboard/all-orders', base_url=self.shop_url)):
+            self.assertNotIn(b'aria-label="Seasonal greeting"', page.data)
+        for page in (client.get('/landing'), client.get('/')):
             self.assertEqual(page.status_code, 200)
             self.assertIn(b'Merry Christmas!', page.data)
             self.assertIn(b'Play Christmas music', page.data)
             self.assertIn(b'preload="none" loop src="/static/audio/christmas-original.wav"', page.data)
-            self.assertNotIn(b'<audio autoplay', page.data)
         for base_url in ('http://localhost', self.shop_url):
             audio = self.client.get('/static/audio/christmas-original.wav', base_url=base_url)
             self.assertEqual(audio.status_code, 200)
             self.assertTrue(audio.data.startswith(b'RIFF'))
+
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data={
+            'theme': 'christmas', 'form_token': 'wrong',
+        }).status_code, 403)
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data={
+            'theme': 'invalid', 'form_token': 'test-token',
+        }).status_code, 400)
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data={
+            'theme': 'christmas', 'form_token': 'test-token',
+        }).status_code, 302)
+        self.assertIn(b'Merry Christmas!', self.client.get('/', base_url=self.shop_url).data)
+        self.assertIn(b'Merry Christmas!', self.client.get('/dashboard/all-orders', base_url=self.shop_url).data)
+        self.assertIn(b'value="christmas" selected', self.client.get('/dashboard/settings', base_url=self.shop_url).data)
 
         agent = StorefrontAgent(
             storefront_id=self.shop_id, display_name='Agent', email='seasonal@example.test',
@@ -195,21 +208,23 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
             session['storefront_agent_id'] = agent.id
             session['storefront_agent_storefront_id'] = self.shop_id
         self.assertIn(b'Merry Christmas!', self.client.get('/dashboard', base_url=self.shop_url).data)
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data={
+            'theme': 'off', 'form_token': 'test-token',
+        }).status_code, 403)
 
         self.assertEqual(client.post('/admin/seasonal-theme', data={
             'theme': 'new_month', 'form_token': token,
         }).status_code, 302)
         self.assertIn(b'Happy New Month!', client.get('/').data)
-        self.assertIn(b'Happy New Month!', self.client.get('/dashboard', base_url=self.shop_url).data)
+        self.assertIn(b'Merry Christmas!', self.client.get('/dashboard', base_url=self.shop_url).data)
         self.assertIn(b'Happy New Month!', client.get('/landing').data)
-        self.assertIn(b'Happy New Month!', self.client.get('/', base_url=self.shop_url).data)
+        self.assertIn(b'Merry Christmas!', self.client.get('/', base_url=self.shop_url).data)
         self.assertNotIn(b'Play Christmas music', client.get('/landing').data)
-        self.assertNotIn(b'Play Christmas music', self.client.get('/', base_url=self.shop_url).data)
         self.assertEqual(client.post('/admin/seasonal-theme', data={
             'theme': 'off', 'form_token': token,
         }).status_code, 302)
         self.assertNotIn(b'aria-label="Seasonal greeting"', client.get('/').data)
-        self.assertNotIn(b'aria-label="Seasonal greeting"', self.client.get('/dashboard', base_url=self.shop_url).data)
+        self.assertIn(b'Merry Christmas!', self.client.get('/dashboard', base_url=self.shop_url).data)
         self.assertNotIn(b'Play Christmas music', client.get('/landing').data)
 
         with client.session_transaction() as session:
@@ -220,6 +235,52 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
             'theme': 'christmas', 'form_token': token,
         }).status_code, 403)
         self.assertEqual(SiteConfig.get('dashboard_seasonal_theme'), 'off')
+
+    def test_storefront_theme_isolated_between_owners(self):
+        from app.models import SiteConfig
+
+        owner = User(username='other', email='other@example.test', password_hash='x',
+                     role='agent', is_active=True, is_approved=True)
+        db.session.add(owner)
+        db.session.flush()
+        application = StorefrontApplication(
+            owner_id=owner.id, shop_name='Other', requested_subdomain='other',
+            business_name='Other', contact_name='Other', contact_email='other@example.test',
+            contact_phone='0240000000', payment_mode='bdoz',
+        )
+        db.session.add(application)
+        db.session.flush()
+        shop = Storefront(application_id=application.id, owner_id=owner.id, name='Other',
+                          subdomain='other', payment_mode='bdoz', status='active')
+        db.session.add(shop)
+        db.session.commit()
+        other_url = 'https://other.' + self.app.config['STOREFRONT_BASE_DOMAIN']
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data={
+            'theme': 'christmas', 'form_token': 'test-token',
+        }).status_code, 302)
+        self.assertNotIn(b'aria-label="Seasonal greeting"', self.client.get('/', base_url=other_url).data)
+        with self.client.session_transaction(base_url=other_url) as session:
+            session['storefront_owner_id'] = self.owner_id
+            session['storefront_owner_storefront_id'] = shop.id
+            session[f'storefront_agent_csrf_{shop.id}'] = 'other-token'
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=other_url, data={
+            'theme': 'new_month', 'form_token': 'other-token',
+        }).status_code, 403)
+        with self.client.session_transaction(base_url=other_url) as session:
+            session['storefront_owner_id'] = owner.id
+            session['storefront_owner_storefront_id'] = shop.id
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=other_url, data={
+            'theme': 'new_month', 'form_token': 'other-token',
+        }).status_code, 302)
+        self.assertIn(b'Happy New Month!', self.client.get('/', base_url=other_url).data)
+        self.assertIn(b'Merry Christmas!', self.client.get('/', base_url=self.shop_url).data)
+        self.assertEqual(SiteConfig.get(f'storefront_seasonal_theme_{shop.id}'), 'new_month')
+        self.assertEqual(SiteConfig.get(f'storefront_seasonal_theme_{self.shop_id}'), 'christmas')
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=other_url, data={
+            'theme': 'off', 'form_token': 'other-token',
+        }).status_code, 302)
+        self.assertNotIn(b'aria-label="Seasonal greeting"', self.client.get('/', base_url=other_url).data)
+        self.assertIn(b'Merry Christmas!', self.client.get('/', base_url=self.shop_url).data)
 
     def test_customer_sms_preview_and_send_include_both_order_types_and_recorded_payers(self):
         from app.models import MomoReminderOrder, MomoReminderPayer, SmsBroadcast, SmsBroadcastRecipient
