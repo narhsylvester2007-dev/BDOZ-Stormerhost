@@ -471,6 +471,9 @@ window.addEventListener('load', function() {
                 <input type="hidden" name="network" id="selectedNetwork">
             </div>
 
+            {% set delivery_tracking_url = url_for('dashboard.transactions') %}
+            {% include '_delivery_expectations.html' %}
+
             <div>
                 <label class="block text-sm font-semibold text-slate-700 mb-2">Select Bundle</label>
                 <div id="bundleGrid" class="grid grid-cols-3 gap-2">

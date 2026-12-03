@@ -29,6 +29,9 @@
             </div>
         </div>
 
+        {% set delivery_tracking_url = url_for('dashboard.track_order') %}
+        {% include '_delivery_expectations.html' %}
+
         <div>
             <label class="block text-sm font-semibold text-slate-700 mb-3">Select Bundle</label>
             <div id="bundleGrid" class="grid grid-cols-3 gap-2 overflow-x-auto">

@@ -256,6 +256,8 @@
                     <p class="panel-note">Buy a bundle for a recipient using your BDOZ wallet or Paystack. Paystack may add a processing fee. Owner orders do not add earnings to the shop wallet.</p>
                     <form method="post" action="/dashboard/orders/place">
                         <input type="hidden" name="form_token" value="{{ form_token }}">
+                        {% set delivery_tracking_url = '/dashboard/order-status' %}
+                        {% include '_delivery_expectations.html' %}
                         <label>Bundle
                             <select name="bundle" required>
                                 <option value="">Select an available shop bundle</option>

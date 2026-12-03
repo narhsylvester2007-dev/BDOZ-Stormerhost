@@ -284,6 +284,8 @@
                 {% if available_bundles %}
                 <form method="post" action="/dashboard/bulk-order">
                     <input type="hidden" name="form_token" value="{{ form_token }}">
+                    {% set delivery_tracking_url = '/dashboard/track-order' %}
+                    {% include '_delivery_expectations.html' %}
                     <label>Bundle<select name="bundle" required><option value="">Select bundle</option>{% for bundle in available_bundles if bundle.selected %}<option value="{{ bundle.network }}|{{ bundle.volume }}">{{ bundle.network }} · {{ bundle.volume }} — GH₵{{ '%.2f'|format(bundle.cost) }}</option>{% endfor %}</select></label>
                     <label>Recipient numbers<textarea name="numbers" required placeholder="One number per line (up to 50)"></textarea></label>
                     <button class="button form-button" type="submit">Place bulk order</button>

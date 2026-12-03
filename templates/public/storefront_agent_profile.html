@@ -175,6 +175,9 @@
         </div>
         <p class="charge-note">The total includes the payment processing fee.</p>
 
+        {% set delivery_tracking_url = '/orders/lookup' %}
+        {% include '_delivery_expectations.html' %}
+
         <div class="form-grid">
             <label class="field">
                 <span class="field-label">Recipient phone number</span>

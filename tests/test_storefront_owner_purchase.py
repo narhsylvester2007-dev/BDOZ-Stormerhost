@@ -102,6 +102,54 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
             session['storefront_commerce_admin_token'] = 'admin-token'
         return client
 
+    def test_delivery_expectations_on_bdoz_checkouts(self):
+        client = self.admin_client()
+        for path, tracking in (('/', '/transactions'), ('/bulk-order', '/transactions'),
+                               ('/buy/direct-purchase', '/track')):
+            with self.subTest(path=path):
+                response = client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b'MTN: Delivery times vary.', response.data)
+                self.assertIn(b'some can take several hours', response.data)
+                self.assertIn(b'AT: Instant delivery is expected, but delays can occur.', response.data)
+                self.assertIn(b'Telecel: Delivery times vary.', response.data)
+                self.assertIn(f'href="{tracking}"'.encode(), response.data)
+                self.assertIn(b'not live status updates', response.data)
+
+    def test_delivery_expectations_on_storefront_checkouts(self):
+        from app.models import StorefrontAgentPrice
+
+        agent = StorefrontAgent(
+            storefront_id=self.shop_id, display_name='Agent', email='agent@example.test',
+            path_slug='agent', password_hash='x', status='active',
+        )
+        db.session.add(agent)
+        db.session.flush()
+        db.session.add(StorefrontAgentPrice(
+            storefront_agent_id=agent.id, network='MTN', volume='1GB',
+            price=Decimal('5'), is_active=True,
+        ))
+        db.session.commit()
+        for path, tracking in (('/buy/owner', '/orders/lookup'),
+                               ('/buy/agent', '/orders/lookup'),
+                               ('/dashboard/all-orders', '/dashboard/order-status')):
+            with self.subTest(path=path):
+                response = self.client.get(path, base_url=self.shop_url)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b'MTN: Delivery times vary.', response.data)
+                self.assertIn(b'AT: Instant delivery is expected, but delays can occur.', response.data)
+                self.assertIn(b'Telecel: Delivery times vary.', response.data)
+                self.assertIn(f'href="{tracking}"'.encode(), response.data)
+        with self.client.session_transaction(base_url=self.shop_url) as session:
+            session.pop('storefront_owner_id', None)
+            session.pop('storefront_owner_storefront_id', None)
+            session['storefront_agent_id'] = agent.id
+            session['storefront_agent_storefront_id'] = self.shop_id
+        response = self.client.get('/dashboard/bulk-order', base_url=self.shop_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'MTN: Delivery times vary.', response.data)
+        self.assertIn(b'href="/dashboard/track-order"', response.data)
+
     def test_customer_sms_preview_and_send_include_both_order_types_and_recorded_payers(self):
         from app.models import MomoReminderOrder, MomoReminderPayer, SmsBroadcast, SmsBroadcastRecipient
         from app.services.sms_broadcast import process_sms_broadcasts

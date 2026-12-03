@@ -2379,11 +2379,11 @@ def _serve_storefront_path(shop):
         flash('Shop-agent payout request updated.', 'success')
         return redirect('/dashboard/withdrawals')
 
-    if path == 'dashboard/bulk-order':
+    if path == 'dashboard/bulk-order' and request.method == 'POST':
         agent = _shop_agent_for_session(shop)
         if not agent or agent.status != 'active':
             return redirect('/login')
-        if request.method != 'POST' or not _valid_agent_csrf(shop):
+        if not _valid_agent_csrf(shop):
             flash('This form expired. Reload and try again.', 'error')
             return redirect('/dashboard/bulk-order')
         network = request.form.get('network', '').strip().upper()

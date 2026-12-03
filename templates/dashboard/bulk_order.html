@@ -30,6 +30,9 @@
             <input type="hidden" name="network" id="selectedNetwork">
         </div>
 
+        {% set delivery_tracking_url = url_for('dashboard.transactions') %}
+        {% include '_delivery_expectations.html' %}
+
         <!-- Bundles -->
         <div>
             <label class="block text-sm font-semibold text-slate-700 mb-2">Select Bundle</label>
