@@ -25,13 +25,14 @@
     @media (max-width:480px) { .seasonal-banner { padding:18px;gap:12px; } .seasonal-icon { flex-basis:42px;width:42px;height:42px;font-size:22px; } }
     @media (prefers-reduced-motion:reduce) { .seasonal-icon { animation:none; } .seasonal-confetti { display:none; } }
 </style>
+{% if seasonal_storefront_style %}{% include '_seasonal_storefront_style.html' %}{% endif %}
 <div class="seasonal-confetti" aria-hidden="true">
     {% for i in range(24) %}<span style="left:{{ (i * 43) % 100 }}%;animation-duration:{{ 6 + (i % 5) }}s;animation-delay:-{{ (i * 7) % 10 }}s"></span>{% endfor %}
 </div>
-<section class="seasonal-banner {% if seasonal_theme == 'christmas' %}christmas{% elif seasonal_theme == 'new_year' %}new-year{% else %}new-month{% endif %}" aria-label="Seasonal greeting">
+<section class="seasonal-banner {% if seasonal_theme == 'christmas' %}christmas{% elif seasonal_theme == 'new_year' %}new-year{% else %}new-month{% endif %}{% if seasonal_storefront_style %} storefront-seasonal{% endif %}" {% if seasonal_storefront_style %}data-design="{{ seasonal_storefront_style.design }}" style="--seasonal-color:{{ seasonal_storefront_style.color }};--seasonal-accent:{{ seasonal_storefront_style.accent }}"{% endif %} aria-label="Seasonal greeting">
     <span class="seasonal-icon" aria-hidden="true">{% if seasonal_theme == 'christmas' %}&#10052;{% else %}&#10024;{% endif %}</span>
     <div class="seasonal-copy">
-        <p class="seasonal-eyebrow">A little celebration from {{ storefront.name if storefront is defined else 'BDOZ' }}</p>
+        <p class="seasonal-eyebrow">A little celebration from {{ seasonal_brand }}</p>
         <h2 class="seasonal-title">{% if seasonal_theme == 'christmas' %}Merry Christmas!{% elif seasonal_theme == 'new_year' %}Happy New Year!{% else %}Happy New Month!{% endif %}</h2>
         <p class="seasonal-message">{% if seasonal_settings.greeting %}{{ seasonal_settings.greeting }}{% elif seasonal_theme == 'christmas' %}Wishing you a season full of joy and connection.{% elif seasonal_theme == 'new_year' %}Wishing you a bright and joyful new year.{% else %}Here's to new opportunities and a wonderful month ahead.{% endif %}</p>
     </div>

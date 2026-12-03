@@ -2765,12 +2765,17 @@ def _serve_storefront_path(shop):
             return jsonify({'error': 'Only the shop owner can change the seasonal theme.'}), 403
         if not _valid_agent_csrf(shop):
             return jsonify({'error': 'The form expired. Reload the page and try again.'}), 403
-        from app.services.seasonal import save_settings, validate_settings
+        from app.services.seasonal import (
+            load_storefront_style, save_settings, save_storefront_style,
+            validate_settings, validate_storefront_style,
+        )
         try:
             settings = validate_settings(request.form)
+            style = validate_storefront_style(request.form, load_storefront_style(shop))
         except ValueError as error:
             return jsonify({'error': str(error)}), 400
         save_settings(f'storefront_seasonal_theme_{shop.id}', settings)
+        save_storefront_style(shop.id, style)
         _record_storefront_activity(
             shop.id, 'owner', owner.id, 'seasonal_theme_updated',
             f"Seasonal theme changed to {settings['theme']}.",

@@ -257,6 +257,7 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
         other_url = 'https://other.' + self.app.config['STOREFRONT_BASE_DOMAIN']
         self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data={
             'theme': 'christmas', 'form_token': 'test-token',
+            'seasonal_color': '#aa1122', 'seasonal_accent': '#0088aa', 'seasonal_design': 'framed',
         }).status_code, 302)
         self.assertNotIn(b'aria-label="Seasonal greeting"', self.client.get('/', base_url=other_url).data)
         with self.client.session_transaction(base_url=other_url) as session:
@@ -271,9 +272,14 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
             session['storefront_owner_storefront_id'] = shop.id
         self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=other_url, data={
             'theme': 'new_month', 'form_token': 'other-token',
+            'seasonal_color': '#1122aa', 'seasonal_accent': '#aacc00', 'seasonal_design': 'centered',
         }).status_code, 302)
-        self.assertIn(b'Happy New Month!', self.client.get('/', base_url=other_url).data)
-        self.assertIn(b'Merry Christmas!', self.client.get('/', base_url=self.shop_url).data)
+        other_page = self.client.get('/', base_url=other_url)
+        first_page = self.client.get('/', base_url=self.shop_url)
+        self.assertIn(b'Happy New Month!', other_page.data)
+        self.assertIn(b'data-design="centered" style="--seasonal-color:#1122aa;--seasonal-accent:#aacc00"', other_page.data)
+        self.assertIn(b'Merry Christmas!', first_page.data)
+        self.assertIn(b'data-design="framed" style="--seasonal-color:#aa1122;--seasonal-accent:#0088aa"', first_page.data)
         self.assertEqual(SiteConfig.get(f'storefront_seasonal_theme_{shop.id}'), 'new_month')
         self.assertEqual(SiteConfig.get(f'storefront_seasonal_theme_{self.shop_id}'), 'christmas')
         self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=other_url, data={
@@ -341,6 +347,65 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
                     self.assertIn(audio.encode(), page.data)
                     self.assertIn(b'aria-label="Music volume"', page.data)
                     self.assertIn(b'class="seasonal-confetti" aria-hidden="true"', page.data)
+
+    def test_storefront_owner_controls_seasonal_colours_and_design(self):
+        from app.services.seasonal import load_storefront_style
+
+        shop = db.session.get(Storefront, self.shop_id)
+        shop.primary_color = '#123456'
+        shop.accent_color = '#abcdef'
+        db.session.commit()
+        self.assertEqual(load_storefront_style(shop), {
+            'color': '#123456', 'accent': '#abcdef', 'design': 'glow',
+        })
+        data = {
+            'theme': 'christmas', 'form_token': 'test-token',
+            'seasonal_color': '#ffcc00', 'seasonal_accent': '#0088ee',
+            'seasonal_design': 'centered',
+        }
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data=data).status_code, 302)
+        self.assertEqual(load_storefront_style(shop), {
+            'color': '#ffcc00', 'accent': '#0088ee', 'design': 'centered',
+        })
+        for path in ('/', '/dashboard', '/dashboard/settings'):
+            page = self.client.get(path, base_url=self.shop_url)
+            self.assertIn(b'A little celebration from Shop', page.data)
+            self.assertNotIn(b'A little celebration from BDOZ', page.data)
+            self.assertIn(b'data-design="centered" style="--seasonal-color:#ffcc00;--seasonal-accent:#0088ee"', page.data)
+        settings = self.client.get('/dashboard/settings', base_url=self.shop_url)
+        self.assertIn(b'name="seasonal_color" value="#ffcc00"', settings.data)
+        self.assertIn(b'value="centered" selected', settings.data)
+
+        for changed in (
+            {'seasonal_color': 'red'},
+            {'seasonal_accent': '#fff;}.evil{color:red'},
+            {'seasonal_design': 'unknown'},
+        ):
+            with self.subTest(changed=changed):
+                invalid = dict(data, theme='off', **changed)
+                self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data=invalid).status_code, 400)
+                self.assertEqual(load_storefront_style(shop)['design'], 'centered')
+                self.assertIn(b'Merry Christmas!', self.client.get('/', base_url=self.shop_url).data)
+
+        agent = StorefrontAgent(
+            storefront_id=shop.id, display_name='Agent', email='design@example.test',
+            path_slug='design', password_hash='x', status='active',
+        )
+        db.session.add(agent)
+        db.session.commit()
+        with self.client.session_transaction(base_url=self.shop_url) as session:
+            session.pop('storefront_owner_id', None)
+            session.pop('storefront_owner_storefront_id', None)
+            session['storefront_agent_id'] = agent.id
+            session['storefront_agent_storefront_id'] = shop.id
+        page = self.client.get('/dashboard', base_url=self.shop_url)
+        self.assertIn(b'A little celebration from Shop', page.data)
+        self.assertIn(b'--seasonal-color:#ffcc00;--seasonal-accent:#0088ee', page.data)
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data=data).status_code, 403)
+
+        client = self.admin_client()
+        page = client.get('/')
+        self.assertNotIn(b'type="color" name="seasonal_color"', page.data)
 
     def test_admin_can_schedule_and_preview_independently(self):
         from app.services.seasonal import load_settings

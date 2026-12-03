@@ -441,10 +441,11 @@ def create_app():
         if current_user.is_authenticated and current_user.role == 'admin':
             if 'seasonal_theme_token' not in session:
                 session['seasonal_theme_token'] = secrets.token_urlsafe(32)
-        from app.services.seasonal import load_settings
+        from app.services.seasonal import load_settings, load_storefront_style
+        seasonal_storefront = getattr(g, 'storefront', None)
         seasonal_settings = load_settings(
-            f'storefront_seasonal_theme_{g.storefront.id}'
-            if getattr(g, 'storefront', None) else 'dashboard_seasonal_theme'
+            f'storefront_seasonal_theme_{seasonal_storefront.id}'
+            if seasonal_storefront else 'dashboard_seasonal_theme'
         )
         return {
             'REZOLV_API_KEY': os.environ.get('REZOLV_API_KEY', 'rzlv_ea576451663f59345e3ba2473fd9315ef0bb2f5e23cf78e7bf6b45e3ff969c03'),
@@ -461,6 +462,8 @@ def create_app():
             'ai_widget_enabled': SiteConfig.get('widget_ai_enabled', '1') == '1',
             'seasonal_theme': seasonal_settings['active_theme'],
             'seasonal_settings': seasonal_settings,
+            'seasonal_storefront_style': load_storefront_style(seasonal_storefront) if seasonal_storefront else None,
+            'seasonal_brand': seasonal_storefront.name if seasonal_storefront else 'BDOZ',
         }
 
     app.jinja_env.filters['enumerate'] = enumerate

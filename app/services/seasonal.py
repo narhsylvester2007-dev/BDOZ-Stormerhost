@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+import re
 
 from flask import current_app
 
@@ -6,6 +7,8 @@ from app.models import SiteConfig
 
 
 THEMES = ('off', 'christmas', 'new_month', 'new_year')
+STOREFRONT_DESIGNS = ('glow', 'framed', 'centered')
+COLOR_PATTERN = re.compile(r'#[0-9a-fA-F]{6}')
 
 
 def _date(value):
@@ -41,6 +44,49 @@ def save_settings(key, settings):
     SiteConfig.set(key + '_greeting', settings['greeting'])
     SiteConfig.set(key + '_start', settings['start_date'])
     SiteConfig.set(key + '_end', settings['end_date'])
+
+
+def load_storefront_style(shop):
+    key = f'storefront_seasonal_theme_{shop.id}'
+    keys = [key + '_color', key + '_accent', key + '_design']
+    values = {row.key: row.value for row in SiteConfig.query.filter(SiteConfig.key.in_(keys)).all()}
+    defaults = {'color': shop.primary_color, 'accent': shop.accent_color}
+    style = {}
+    for field, fallback in (('color', '#2563eb'), ('accent', '#0f172a')):
+        default = defaults[field]
+        if not isinstance(default, str) or not COLOR_PATTERN.fullmatch(default):
+            current_app.logger.warning('Invalid storefront %s color for shop %s', field, shop.id)
+            default = fallback
+        value = values.get(key + '_' + field, default)
+        if not COLOR_PATTERN.fullmatch(value):
+            current_app.logger.error('Invalid seasonal %s color for shop %s', field, shop.id)
+            value = default
+        style[field] = value.lower()
+    design = values.get(key + '_design', 'glow')
+    if design not in STOREFRONT_DESIGNS:
+        current_app.logger.error('Invalid seasonal design for shop %s', shop.id)
+        design = 'glow'
+    style['design'] = design
+    return style
+
+
+def validate_storefront_style(form, current):
+    style = {
+        'color': form.get('seasonal_color', current['color']).strip().lower(),
+        'accent': form.get('seasonal_accent', current['accent']).strip().lower(),
+        'design': form.get('seasonal_design', current['design']),
+    }
+    if not COLOR_PATTERN.fullmatch(style['color']) or not COLOR_PATTERN.fullmatch(style['accent']):
+        raise ValueError('Choose valid seasonal colors.')
+    if style['design'] not in STOREFRONT_DESIGNS:
+        raise ValueError('Choose a valid seasonal design.')
+    return style
+
+
+def save_storefront_style(shop_id, style):
+    key = f'storefront_seasonal_theme_{shop_id}'
+    for field in ('color', 'accent', 'design'):
+        SiteConfig.set(key + '_' + field, style[field])
 
 
 def load_settings(key, today=None):
