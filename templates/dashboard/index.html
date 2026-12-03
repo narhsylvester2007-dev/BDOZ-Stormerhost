@@ -310,14 +310,9 @@
         <div class="rounded-2xl p-5 border bg-white border-slate-200">
             <p class="text-xs font-semibold uppercase tracking-wider mb-1 text-slate-400">Seasonal dashboard theme</p>
             <p class="text-sm text-slate-500 mb-3">Applies to the BDOZ dashboard and landing page. Storefront owners choose their own themes.</p>
-            <form method="POST" action="{{ url_for('dashboard.set_seasonal_theme') }}" class="flex flex-wrap gap-2">
+            <form method="POST" action="{{ url_for('dashboard.set_seasonal_theme') }}" class="grid gap-3">
                 <input type="hidden" name="form_token" value="{{ session['seasonal_theme_token'] }}">
-                <label class="sr-only" for="seasonalTheme">Seasonal theme</label>
-                <select id="seasonalTheme" name="theme" class="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800">
-                    <option value="off" {% if seasonal_theme == 'off' %}selected{% endif %}>Off</option>
-                    <option value="christmas" {% if seasonal_theme == 'christmas' %}selected{% endif %}>Christmas</option>
-                    <option value="new_month" {% if seasonal_theme == 'new_month' %}selected{% endif %}>Happy New Month</option>
-                </select>
+                {% include '_seasonal_controls.html' %}
                 <button type="submit" class="px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 text-white">Save theme</button>
             </form>
         </div>

@@ -536,13 +536,7 @@
                 <div class="panel-head"><div><h2>Seasonal theme</h2><p class="panel-note">Choose the theme for your storefront and shop dashboards.</p></div></div>
                 <form method="post" action="/dashboard/seasonal-theme">
                     <input type="hidden" name="form_token" value="{{ form_token }}">
-                    <label>Seasonal theme
-                        <select name="theme">
-                            <option value="off" {% if seasonal_theme == 'off' %}selected{% endif %}>Off</option>
-                            <option value="christmas" {% if seasonal_theme == 'christmas' %}selected{% endif %}>Christmas</option>
-                            <option value="new_month" {% if seasonal_theme == 'new_month' %}selected{% endif %}>Happy New Month</option>
-                        </select>
-                    </label>
+                    {% include '_seasonal_controls.html' %}
                     <button class="button form-button" type="submit">Save seasonal theme</button>
                 </form>
             </section>

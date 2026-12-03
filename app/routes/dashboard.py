@@ -3226,11 +3226,12 @@ def set_seasonal_theme():
     token = session.get('seasonal_theme_token', '')
     if not token or not hmac.compare_digest(token, request.form.get('form_token', '')):
         return jsonify({'error': 'The form expired. Reload the page and try again.'}), 403
-    theme = request.form.get('theme', '')
-    if theme not in ('off', 'christmas', 'new_month'):
-        return jsonify({'error': 'Invalid seasonal theme.'}), 400
-    from app.models import SiteConfig
-    SiteConfig.set('dashboard_seasonal_theme', theme)
+    from app.services.seasonal import save_settings, validate_settings
+    try:
+        settings = validate_settings(request.form)
+    except ValueError as error:
+        return jsonify({'error': str(error)}), 400
+    save_settings('dashboard_seasonal_theme', settings)
     db.session.commit()
     flash('Seasonal dashboard theme updated.', 'completed')
     return redirect(url_for('dashboard.index'))

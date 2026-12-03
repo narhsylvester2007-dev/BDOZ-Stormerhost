@@ -7,11 +7,17 @@ const vm = require('node:vm');
 const template = fs.readFileSync(path.join(__dirname, '..', 'templates', '_christmas_music.html'), 'utf8');
 const script = template.match(/<script>([\s\S]*?)<\/script>/)[1];
 
-function openWidget(storage, blocked = false) {
+function openWidget(storage, blocked = false, musicName = 'Christmas music') {
     const listeners = {};
     const buttonListeners = {};
     const label = { textContent: '' };
     const status = { textContent: '' };
+    const volumeListeners = {};
+    const volume = {
+        value: '35',
+        addEventListener(name, callback) { volumeListeners[name] = callback; },
+        change(value) { this.value = value; volumeListeners.input(); },
+    };
     const button = {
         disabled: false,
         setAttribute(name, value) { this[name] = value; },
@@ -36,15 +42,15 @@ function openWidget(storage, blocked = false) {
         },
         pause() { this.paused = true; listeners.pause(); },
     };
-    const elements = { audio, button, '.christmas-music-label': label, '.christmas-music-status': status };
-    const document = { querySelector: () => ({ querySelector: (selector) => elements[selector] }) };
+    const elements = { audio, button, '.christmas-music-label': label, '.christmas-music-status': status, 'input[type="range"]': volume };
+    const document = { querySelector: () => ({ dataset: { musicName }, querySelector: (selector) => elements[selector] }) };
     vm.runInNewContext(script, { document, localStorage: storage });
-    return { audio, button, label, status };
+    return { audio, button, label, status, volume };
 }
 
-function storage(initial = null) {
-    let value = initial;
-    return { getItem: () => value, setItem: (key, next) => { value = next; } };
+function storage() {
+    const values = new Map();
+    return { getItem: (key) => values.has(key) ? values.get(key) : null, setItem: (key, next) => { values.set(key, next); } };
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -90,4 +96,21 @@ test('reports unavailable browser storage while still attempting playback', asyn
     assert.match(widget.status.textContent, /could not be loaded/);
     widget.button.click();
     assert.match(widget.status.textContent, /could not be saved/);
+});
+
+test('volume and pause choices persist across different seasonal tracks', async () => {
+    const preferences = storage();
+    const christmas = openWidget(preferences);
+    await settle();
+    christmas.volume.change('12');
+    assert.equal(christmas.audio.volume, 0.12);
+    christmas.button.click();
+    const celebration = openWidget(preferences, false, 'celebration music');
+    await settle();
+    assert.equal(celebration.audio.calls, 0);
+    assert.equal(celebration.audio.volume, 0.12);
+    assert.equal(celebration.volume.value, '12');
+    celebration.button.click();
+    await settle();
+    assert.equal(celebration.label.textContent, 'Pause celebration music');
 });

@@ -1,14 +1,18 @@
-{% if seasonal_theme == 'christmas' %}
+{% if seasonal_theme in ('christmas', 'new_month', 'new_year') %}
+{% set music_name = 'Christmas music' if seasonal_theme == 'christmas' else 'celebration music' %}
 <style>
     .christmas-music { position:fixed;left:16px;bottom:80px;z-index:9000;max-width:calc(100vw - 32px);font-family:inherit; }
     .christmas-music button { display:flex;align-items:center;gap:8px;min-height:44px;padding:9px 14px;border:1px solid #bfd8c9;border-radius:999px;background:#124b3e;color:#fff;font:inherit;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.2);cursor:pointer; }
     .christmas-music button:focus-visible { outline:3px solid #eabb70;outline-offset:3px; }
+    .christmas-music-volume { display:flex;align-items:center;gap:7px;margin-top:5px;padding:5px 10px;border-radius:10px;background:#124b3e;color:#fff;font-size:12px; }
+    .christmas-music-volume input { width:110px;accent-color:#eabb70; }
     .christmas-music-status { margin:5px 0 0;padding:4px 8px;border-radius:8px;background:#fff;color:#9f1239;font-size:12px; }
     .christmas-music-status:empty { display:none; }
 </style>
-<div class="christmas-music" aria-label="Christmas music">
-    <audio preload="none" loop src="{{ url_for('static', filename='audio/christmas-original.wav') }}"></audio>
-    <button type="button" aria-pressed="false"><span aria-hidden="true">&#9835;</span><span class="christmas-music-label">Play Christmas music</span></button>
+<div class="christmas-music" aria-label="{{ music_name }}" data-music-name="{{ music_name }}">
+    <audio preload="none" loop src="{{ url_for('static', filename='audio/christmas-original.wav' if seasonal_theme == 'christmas' else 'audio/celebration-original.wav') }}"></audio>
+    <button type="button" aria-pressed="false"><span aria-hidden="true">&#9835;</span><span class="christmas-music-label">Play {{ music_name }}</span></button>
+    <label class="christmas-music-volume">Volume <input type="range" min="0" max="100" value="35" aria-label="Music volume"></label>
     <p class="christmas-music-status" role="status" aria-live="polite"></p>
 </div>
 <script>
@@ -18,16 +22,19 @@
         const button = widget.querySelector('button');
         const label = widget.querySelector('.christmas-music-label');
         const status = widget.querySelector('.christmas-music-status');
+        const volume = widget.querySelector('input[type="range"]');
+        const musicName = widget.dataset.musicName;
         const preferenceKey = 'bdoz_christmas_music';
+        const volumeKey = 'bdoz_seasonal_music_volume';
         let storageMessage = '';
         let playbackMessage = '';
         audio.volume = 0.35;
         function showStatus() {
             status.textContent = [playbackMessage, storageMessage].filter(Boolean).join(' ');
         }
-        function savePreference(value) {
+        function savePreference(key, value) {
             try {
-                localStorage.setItem(preferenceKey, value);
+                localStorage.setItem(key, value);
                 storageMessage = '';
             } catch (error) {
                 storageMessage = 'Your music preference could not be saved in this browser.';
@@ -36,7 +43,7 @@
         }
         function setPlaying(playing) {
             button.setAttribute('aria-pressed', String(playing));
-            label.textContent = playing ? 'Pause Christmas music' : 'Play Christmas music';
+            label.textContent = (playing ? 'Pause ' : 'Play ') + musicName;
         }
         async function startMusic(manual) {
             button.disabled = true;
@@ -44,7 +51,7 @@
             showStatus();
             try {
                 await audio.play();
-                if (manual) savePreference('playing');
+                if (manual) savePreference(preferenceKey, 'playing');
             } catch (error) {
                 setPlaying(false);
                 playbackMessage = error.name === 'NotAllowedError'
@@ -59,13 +66,17 @@
         button.addEventListener('click', function () {
             if (!audio.paused) {
                 audio.pause();
-                savePreference('paused');
+                savePreference(preferenceKey, 'paused');
                 return;
             }
             startMusic(true);
         });
         audio.addEventListener('play', function () { setPlaying(true); });
         audio.addEventListener('pause', function () { setPlaying(false); });
+        volume.addEventListener('input', function () {
+            audio.volume = Number(volume.value) / 100;
+            savePreference(volumeKey, volume.value);
+        });
         audio.addEventListener('error', function () {
             setPlaying(false);
             playbackMessage = 'Music could not be loaded. Please try again.';
@@ -74,6 +85,11 @@
         let preference;
         try {
             preference = localStorage.getItem(preferenceKey);
+            const savedVolume = localStorage.getItem(volumeKey);
+            if (savedVolume !== null && /^\d+$/.test(savedVolume) && Number(savedVolume) <= 100) {
+                volume.value = savedVolume;
+                audio.volume = Number(savedVolume) / 100;
+            }
         } catch (error) {
             storageMessage = 'Your music preference could not be loaded in this browser.';
             showStatus();

@@ -5,7 +5,7 @@ import io
 import json
 import logging
 import unittest
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
@@ -281,6 +281,87 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
         }).status_code, 302)
         self.assertNotIn(b'aria-label="Seasonal greeting"', self.client.get('/', base_url=other_url).data)
         self.assertIn(b'Merry Christmas!', self.client.get('/', base_url=self.shop_url).data)
+
+    def test_scheduled_new_year_theme_and_custom_greeting(self):
+        from app.services.seasonal import load_settings
+
+        payload = {
+            'theme': 'new_year', 'greeting': 'Cheers <everyone>!',
+            'start_date': '2000-01-01', 'end_date': '2100-12-31',
+            'form_token': 'test-token',
+        }
+        response = self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data=payload)
+        self.assertEqual(response.status_code, 302)
+        key = f'storefront_seasonal_theme_{self.shop_id}'
+        self.assertEqual(load_settings(key, date(1999, 12, 31))['active_theme'], 'off')
+        self.assertEqual(load_settings(key, date(2000, 1, 1))['active_theme'], 'new_year')
+        self.assertEqual(load_settings(key, date(2100, 12, 31))['active_theme'], 'new_year')
+        self.assertEqual(load_settings(key, date(2101, 1, 1))['active_theme'], 'off')
+        for path in ('/', '/dashboard/settings'):
+            page = self.client.get(path, base_url=self.shop_url)
+            self.assertIn(b'Happy New Year!', page.data)
+            self.assertIn(b'Cheers &lt;everyone&gt;!', page.data)
+            self.assertIn(b'celebration-original.wav', page.data)
+            self.assertIn(b'aria-label="Music volume"', page.data)
+            self.assertIn(b'class="seasonal-confetti" aria-hidden="true"', page.data)
+            self.assertIn(b'prefers-reduced-motion:reduce', page.data)
+        settings = self.client.get('/dashboard/settings', base_url=self.shop_url)
+        self.assertIn(b'aria-label="Theme preview"', settings.data)
+        self.assertEqual(self.client.get('/static/audio/celebration-original.wav', base_url=self.shop_url).status_code, 200)
+
+        for changed in (
+            {'start_date': '', 'end_date': '2026-01-01'},
+            {'start_date': '2026-02-30', 'end_date': '2026-03-01'},
+            {'start_date': '2026-03-02', 'end_date': '2026-03-01'},
+            {'greeting': 'x' * 161},
+        ):
+            with self.subTest(changed=changed):
+                invalid = dict(payload, **changed)
+                self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data=invalid).status_code, 400)
+                self.assertEqual(load_settings(key, date(2026, 1, 1))['active_theme'], 'new_year')
+        future = dict(payload, start_date='2999-01-01', end_date='2999-01-31')
+        self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data=future).status_code, 302)
+        settings = self.client.get('/dashboard/settings', base_url=self.shop_url)
+        self.assertIn(b'value="new_year" selected', settings.data)
+        self.assertNotIn(b'aria-label="Seasonal greeting"', settings.data)
+        self.assertNotIn(b'aria-label="Music volume"', settings.data)
+
+    def test_all_seasonal_themes_have_music_and_confetti(self):
+        for theme, audio in (
+            ('christmas', 'christmas-original.wav'),
+            ('new_month', 'celebration-original.wav'),
+            ('new_year', 'celebration-original.wav'),
+        ):
+            with self.subTest(theme=theme):
+                self.assertEqual(self.client.post('/dashboard/seasonal-theme', base_url=self.shop_url, data={
+                    'theme': theme, 'form_token': 'test-token',
+                }).status_code, 302)
+                for path in ('/', '/dashboard'):
+                    page = self.client.get(path, base_url=self.shop_url)
+                    self.assertIn(audio.encode(), page.data)
+                    self.assertIn(b'aria-label="Music volume"', page.data)
+                    self.assertIn(b'class="seasonal-confetti" aria-hidden="true"', page.data)
+
+    def test_admin_can_schedule_and_preview_independently(self):
+        from app.services.seasonal import load_settings
+
+        client = self.admin_client()
+        client.get('/')
+        with client.session_transaction() as session:
+            token = session['seasonal_theme_token']
+        data = {
+            'theme': 'new_year', 'greeting': 'A bright year!',
+            'start_date': '2000-01-01', 'end_date': '2100-12-31', 'form_token': token,
+        }
+        self.assertEqual(client.post('/admin/seasonal-theme', data=data).status_code, 302)
+        self.assertEqual(load_settings('dashboard_seasonal_theme', date(2101, 1, 1))['active_theme'], 'off')
+        self.assertIn(b'Happy New Year!', client.get('/landing').data)
+        self.assertIn(b'A bright year!', client.get('/').data)
+        self.assertIn(b'aria-label="Theme preview"', client.get('/').data)
+        self.assertNotIn(b'Happy New Year!', self.client.get('/', base_url=self.shop_url).data)
+        data['end_date'] = ''
+        self.assertEqual(client.post('/admin/seasonal-theme', data=data).status_code, 400)
+        self.assertEqual(load_settings('dashboard_seasonal_theme', date(2026, 1, 1))['active_theme'], 'new_year')
 
     def test_customer_sms_preview_and_send_include_both_order_types_and_recorded_payers(self):
         from app.models import MomoReminderOrder, MomoReminderPayer, SmsBroadcast, SmsBroadcastRecipient
