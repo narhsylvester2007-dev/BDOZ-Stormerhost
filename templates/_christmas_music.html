@@ -1,0 +1,47 @@
+{% if seasonal_theme == 'christmas' %}
+<style>
+    .christmas-music { position:fixed;left:16px;bottom:80px;z-index:9000;max-width:calc(100vw - 32px);font-family:inherit; }
+    .christmas-music button { display:flex;align-items:center;gap:8px;min-height:44px;padding:9px 14px;border:1px solid #bfd8c9;border-radius:999px;background:#124b3e;color:#fff;font:inherit;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.2);cursor:pointer; }
+    .christmas-music button:focus-visible { outline:3px solid #eabb70;outline-offset:3px; }
+    .christmas-music-status { margin:5px 0 0;padding:4px 8px;border-radius:8px;background:#fff;color:#9f1239;font-size:12px; }
+    .christmas-music-status:empty { display:none; }
+</style>
+<div class="christmas-music" aria-label="Christmas music">
+    <audio preload="none" loop src="{{ url_for('static', filename='audio/christmas-original.wav') }}"></audio>
+    <button type="button" aria-pressed="false"><span aria-hidden="true">&#9835;</span><span class="christmas-music-label">Play Christmas music</span></button>
+    <p class="christmas-music-status" role="status" aria-live="polite"></p>
+</div>
+<script>
+    (function () {
+        const widget = document.querySelector('.christmas-music');
+        const audio = widget.querySelector('audio');
+        const button = widget.querySelector('button');
+        const label = widget.querySelector('.christmas-music-label');
+        const status = widget.querySelector('.christmas-music-status');
+        audio.volume = 0.35;
+        function setPlaying(playing) {
+            button.setAttribute('aria-pressed', String(playing));
+            label.textContent = playing ? 'Pause Christmas music' : 'Play Christmas music';
+        }
+        button.addEventListener('click', async function () {
+            if (!audio.paused) {
+                audio.pause();
+                return;
+            }
+            status.textContent = '';
+            try {
+                await audio.play();
+            } catch (error) {
+                setPlaying(false);
+                status.textContent = 'Music could not be played. Please try again.';
+            }
+        });
+        audio.addEventListener('play', function () { setPlaying(true); });
+        audio.addEventListener('pause', function () { setPlaying(false); });
+        audio.addEventListener('error', function () {
+            setPlaying(false);
+            status.textContent = 'Music could not be loaded. Please try again.';
+        });
+    })();
+</script>
+{% endif %}

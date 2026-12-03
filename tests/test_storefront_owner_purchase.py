@@ -171,6 +171,17 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
         self.assertEqual(SiteConfig.get('dashboard_seasonal_theme'), 'christmas')
         self.assertIn(b'Merry Christmas!', client.get('/').data)
         self.assertIn(b'Merry Christmas!', self.client.get('/dashboard/all-orders', base_url=self.shop_url).data)
+        for page in (client.get('/landing'), self.client.get('/', base_url=self.shop_url),
+                     client.get('/'), self.client.get('/dashboard/all-orders', base_url=self.shop_url)):
+            self.assertEqual(page.status_code, 200)
+            self.assertIn(b'Merry Christmas!', page.data)
+            self.assertIn(b'Play Christmas music', page.data)
+            self.assertIn(b'preload="none" loop src="/static/audio/christmas-original.wav"', page.data)
+            self.assertNotIn(b'<audio autoplay', page.data)
+        for base_url in ('http://localhost', self.shop_url):
+            audio = self.client.get('/static/audio/christmas-original.wav', base_url=base_url)
+            self.assertEqual(audio.status_code, 200)
+            self.assertTrue(audio.data.startswith(b'RIFF'))
 
         agent = StorefrontAgent(
             storefront_id=self.shop_id, display_name='Agent', email='seasonal@example.test',
@@ -190,11 +201,16 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
         }).status_code, 302)
         self.assertIn(b'Happy New Month!', client.get('/').data)
         self.assertIn(b'Happy New Month!', self.client.get('/dashboard', base_url=self.shop_url).data)
+        self.assertIn(b'Happy New Month!', client.get('/landing').data)
+        self.assertIn(b'Happy New Month!', self.client.get('/', base_url=self.shop_url).data)
+        self.assertNotIn(b'Play Christmas music', client.get('/landing').data)
+        self.assertNotIn(b'Play Christmas music', self.client.get('/', base_url=self.shop_url).data)
         self.assertEqual(client.post('/admin/seasonal-theme', data={
             'theme': 'off', 'form_token': token,
         }).status_code, 302)
         self.assertNotIn(b'aria-label="Seasonal greeting"', client.get('/').data)
         self.assertNotIn(b'aria-label="Seasonal greeting"', self.client.get('/dashboard', base_url=self.shop_url).data)
+        self.assertNotIn(b'Play Christmas music', client.get('/landing').data)
 
         with client.session_transaction() as session:
             session['_user_id'] = str(self.owner_id)

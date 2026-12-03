@@ -111,6 +111,7 @@
     </div>
 </header>
 <main>
+    {% include '_seasonal_dashboard.html' %}
     <section class="hero">
         <div>
             <span class="eyebrow">{{ storefront.tagline or 'Your data, delivered' }}</span>
@@ -207,5 +208,6 @@
     </section>
 </main>
 <footer>{{ storefront.name }}</footer>
+{% include '_christmas_music.html' %}
 </body>
 </html>
