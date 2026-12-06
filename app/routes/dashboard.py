@@ -2862,8 +2862,10 @@ def admin_orders():
     from flask import session
     from datetime import datetime
     session['visited_orders'] = datetime.utcnow().isoformat()
-
-    # Filters
+    if current_user.role == 'admin':
+        for token_key in ('pmu_admin_token', 'storefront_commerce_admin_token'):
+            if not session.get(token_key):
+                session[token_key] = secrets.token_urlsafe(32)
     type_filter    = request.args.get('type', 'bundle').strip()   # bundle | topup | withdrawal
     status_filter  = request.args.get('status', '').strip()
     network_filter = request.args.get('network', '').strip().upper()

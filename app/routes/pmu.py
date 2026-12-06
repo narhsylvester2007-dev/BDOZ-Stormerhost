@@ -9,7 +9,7 @@ from decimal import Decimal
 from functools import wraps
 
 import requests
-from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, get_flashed_messages, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
@@ -285,6 +285,16 @@ def otp():
     return jsonify(json_purchase(purchase))
 
 
+def _pmu_post_result():
+    if request.accept_mimetypes.best != 'application/json':
+        return redirect(url_for('pmu.admin_orders'))
+    messages = get_flashed_messages(with_categories=True)
+    message = ' '.join(text for _, text in messages)
+    if messages and all(category == 'success' for category, _ in messages):
+        return jsonify({'success': True, 'message': message})
+    return jsonify({'error': message or 'This action is not available.'}), 409
+
+
 @pmu_bp.route('/admin/pmu-orders', methods=['GET', 'POST'])
 @login_required
 def admin_orders():
@@ -424,7 +434,7 @@ def admin_orders():
                 if not tx or tx.provider_ref != attempt or tx.status != 'on_hold':
                     db.session.rollback()
                     flash('The order changed while retrying. Review its current status.', 'error')
-                    return redirect(url_for('pmu.admin_orders'))
+                    return _pmu_post_result()
                 if isinstance(result, dict) and result.get('status') == 1 and result.get('order_id'):
                     tx.datawax_order = str(result['order_id'])
                     tx.provider = result.get('provider', tx.provider)
@@ -441,7 +451,7 @@ def admin_orders():
                 flash(message, 'success' if tx.status == 'pending' else 'error')
         else:
             flash('This action is not available for the current purchase status.', 'error')
-        return redirect(url_for('pmu.admin_orders'))
+        return _pmu_post_result()
     purchases = PmuPurchase.query.order_by(PmuPurchase.id.desc()).limit(100).all()
     selected_id = request.args.get('transaction_id', type=int)
     if selected_id and not any(p.transaction_id == selected_id for p in purchases):

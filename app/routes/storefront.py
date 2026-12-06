@@ -3838,6 +3838,15 @@ def _delete_storefront_without_agents(shop, application, admin):
     return True
 
 
+def _admin_commerce_result(message, ok):
+    if request.accept_mimetypes.best == 'application/json':
+        if ok:
+            return jsonify({'success': True, 'message': message})
+        return jsonify({'error': message}), 409
+    flash(message, 'success' if ok else 'error')
+    return redirect(url_for('storefront.admin_storefront_commerce'))
+
+
 @storefront_bp.route('/admin/storefront-commerce', methods=['GET', 'POST'])
 @login_required
 def admin_storefront_commerce():
@@ -3866,12 +3875,12 @@ def admin_storefront_commerce():
                     or order.payment_status not in ('failed', 'refund_required')
                     or not confirmation or len(confirmation) > 100
                     or request.form.get('confirmed') != 'yes'):
-                flash('Select a failed owner wallet order and confirm the provider did not deliver it.', 'error')
-                return redirect(url_for('storefront.admin_storefront_commerce'))
+                return _admin_commerce_result(
+                    'Select a failed owner wallet order and confirm the provider did not deliver it.', False)
             owner = db.session.get(User, order.storefront.owner_id)
             if not owner:
-                flash('The store owner account was not found. Review the order before retrying.', 'error')
-                return redirect(url_for('storefront.admin_storefront_commerce'))
+                return _admin_commerce_result(
+                    'The store owner account was not found. Review the order before retrying.', False)
             charge_wallet = order.payment_status == 'failed'
             attempt = 'SFR' + secrets.token_hex(14).upper()
             db.session.add(AuditLog(
@@ -3884,8 +3893,7 @@ def admin_storefront_commerce():
             success, message = _submit_owner_storefront_order(
                 order, owner, charge_wallet=charge_wallet, provider_reference=attempt,
             )
-            flash(message, 'success' if success else 'error')
-            return redirect(url_for('storefront.admin_storefront_commerce'))
+            return _admin_commerce_result(message, success)
         if action == 'owner_confirm_failed_for_retry':
             order = StorefrontOrder.query.filter_by(
                 id=request.form.get('order_id', type=int)
@@ -3918,8 +3926,7 @@ def admin_storefront_commerce():
             if not order or len(confirmation) > 100 or (action == 'order_retry_paid' and not confirmation):
                 if action == 'order_set_status' and request.accept_mimetypes.best == 'application/json':
                     return jsonify({'error': 'Select an order.'}), 400
-                flash('Select an order and enter a provider confirmation reference.', 'error')
-                return redirect(url_for('storefront.admin_storefront_commerce'))
+                return _admin_commerce_result('Select an order and enter a provider confirmation reference.', False)
             if action == 'order_set_status':
                 new_status = request.form.get('status', '').strip()
                 if (order.status not in ('pending', 'processing', 'on_hold')
@@ -3948,11 +3955,11 @@ def admin_storefront_commerce():
             if (order.status != 'failed' or order.payment_mode not in ('bdoz', 'owner_paystack')
                     or order.payment_status not in retry_payment_states or order.refund_request
                     or request.form.get('confirmed') != 'yes'):
-                flash('Retry requires a failed Paystack order with payment retained, no refund request, and provider confirmation.', 'error')
-                return redirect(url_for('storefront.admin_storefront_commerce'))
+                return _admin_commerce_result(
+                    'Retry requires a failed Paystack order with payment retained, no refund request, and provider confirmation.', False)
             if _storefront_active_order_exists(order.recipient, order.network, exclude_order_id=order.id):
-                flash('Another active order exists for this recipient and network; review it before retrying.', 'error')
-                return redirect(url_for('storefront.admin_storefront_commerce'))
+                return _admin_commerce_result(
+                    'Another active order exists for this recipient and network; review it before retrying.', False)
             from app.services.provider import get_provider_for_network, place_order
             attempt = 'SFR' + secrets.token_hex(14).upper()
             order.status = 'on_hold'
@@ -3978,8 +3985,7 @@ def admin_storefront_commerce():
             order = StorefrontOrder.query.filter_by(id=order.id).populate_existing().with_for_update().first()
             if not order or order.status != 'on_hold' or order.provider_ref:
                 db.session.rollback()
-                flash('The order changed while retrying. Review its current status.', 'error')
-                return redirect(url_for('storefront.admin_storefront_commerce'))
+                return _admin_commerce_result('The order changed while retrying. Review its current status.', False)
             if isinstance(result, dict) and result.get('status') == 1 and result.get('order_id'):
                 order.provider = result.get('provider', order.provider)
                 order.provider_ref = str(result['order_id'])
@@ -3996,8 +4002,7 @@ def admin_storefront_commerce():
                                               'provider_unknown' if order.status == 'on_hold' else 'provider',
                                               message)
             db.session.commit()
-            flash(message, 'success' if order.status == 'pending' else 'error')
-            return redirect(url_for('storefront.admin_storefront_commerce'))
+            return _admin_commerce_result(message, order.status == 'pending')
         if action == 'sync_orders':
             active_orders = StorefrontOrder.query.filter(
                 StorefrontOrder.status.in_(('pending', 'processing', 'on_hold')),

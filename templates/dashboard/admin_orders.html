@@ -190,8 +190,9 @@
                        onclick="openStatusModal(this, 'storefront')" title="Change storefront order status"
                        aria-label="Change status for {{ tx.reference }}">✎ <span>Change status</span></button>
                     {% if tx.status == 'failed' %}
-                    <a href="{{ url_for('storefront.admin_storefront_commerce', order_id=tx.id) }}#storefront-order-{{ tx.id }}"
-                       title="Retry storefront order" class="inline-flex items-center px-2 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 text-xs font-bold">↻ Retry</a>
+                    <button type="button" data-id="{{ tx.id }}" data-reference="{{ tx.reference }}" data-payment-mode="{{ tx.payment_mode }}"
+                       onclick="retryCommerceOrder(this, 'storefront')" title="Retry storefront order"
+                       class="px-2 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 text-xs font-bold">↻ Retry</button>
                     {% endif %}
                     {% endif %}
                 </td>
@@ -299,8 +300,9 @@
                        aria-label="Change status for {{ tx.reference }}"
                        class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-white bg-purple-700 hover:bg-purple-800 text-xs font-bold">✎ <span>Change status</span></button>
                     {% if tx.status == 'failed' %}
-                    <a href="{{ url_for('pmu.admin_orders') }}" title="Retry PMU order"
-                       class="inline-flex items-center px-2 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 text-xs font-bold">↻ Retry</a>
+                    <button type="button" data-id="{{ tx.id }}" data-purchase-id="{{ tx.pmu_purchase.id if tx.pmu_purchase else '' }}" data-reference="{{ tx.reference }}"
+                       onclick="retryCommerceOrder(this, 'pmu')" title="Retry PMU order"
+                       class="px-2 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 text-xs font-bold">↻ Retry</button>
                     {% endif %}
                     {% endif %}
                     {% if tx.price_type != 'pmu' and tx.status == 'failed' and not (tx.payment_method == 'api' and tx.wallet_refunded) and type_filter == 'bundle' %}
@@ -536,6 +538,45 @@ function retryOrder(txId, btn, isApi, wasRefunded) {
 
 var _statusButton = null;
 var _statusKind = null;
+function retryCommerceOrder(btn, kind) {
+    if (kind === 'pmu' && !btn.dataset.purchaseId) { alert('PMU purchase details are missing. Review this order in PMU management.'); return; }
+    var reference = prompt('Retry ' + btn.dataset.reference + '\n\nOnly retry if the provider confirmed the previous delivery failed.\nEnter the provider confirmation reference:');
+    if (reference === null) return;
+    reference = reference.trim();
+    if (!reference || reference.length > 100) { alert('Enter a provider confirmation reference (max 100 characters).'); return; }
+    var form = new URLSearchParams();
+    form.set('confirmed', 'yes');
+    var url;
+    if (kind === 'pmu') {
+        url = '{{ url_for("pmu.admin_orders") }}';
+        form.set('action', 'retry');
+        form.set('form_token', {{ session.get('pmu_admin_token', '')|tojson }});
+        form.set('purchase_id', btn.dataset.purchaseId);
+        form.set('reference', reference);
+    } else {
+        url = '{{ url_for("storefront.admin_storefront_commerce") }}';
+        form.set('action', btn.dataset.paymentMode === 'owner_wallet' ? 'admin_retry_owner_order' : 'order_retry_paid');
+        form.set('form_token', {{ session.get('storefront_commerce_admin_token', '')|tojson }});
+        form.set('order_id', btn.dataset.id);
+        form.set('confirmation', reference);
+    }
+    btn.disabled = true;
+    btn.textContent = 'Retrying…';
+    fetch(url, {method: 'POST', headers: {'Accept': 'application/json'}, body: form})
+    .then(function(r) {
+        if (!r.headers.get('content-type') || !r.headers.get('content-type').includes('application/json')) {
+            throw new Error('Session expired or server returned an unexpected response. Reload and try again.');
+        }
+        return r.json();
+    }).then(function(data) {
+        alert(data.success ? (data.message || 'Retry submitted.') : 'Error: ' + (data.error || 'Retry failed'));
+        location.reload();
+    }).catch(function(error) {
+        alert(error.message || 'Request failed');
+        btn.disabled = false;
+        btn.textContent = '↻ Retry';
+    });
+}
 function openStatusModal(button, kind) {
     _statusButton = button;
     _statusKind = kind;
