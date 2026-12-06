@@ -2757,8 +2757,12 @@ def admin_bundle_status_toggle():
     disabled = request.form.get('disabled', '0')  # For network
     
     if volume:
+        admin_user = User.query.filter_by(role='admin', is_active=True).first()
+        if not admin_user:
+            flash('Admin user not found', 'error')
+            return redirect(url_for('dashboard.admin_bundle_status'))
         bundle = BundlePrice.query.filter_by(
-            network=network, volume=volume, price_type='base'
+            owner_id=admin_user.id, network=network, volume=volume, price_type='base'
         ).first()
         if not bundle:
             flash('Bundle not found', 'error')
