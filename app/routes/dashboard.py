@@ -2733,7 +2733,7 @@ def admin_bundle_status():
         net: SiteConfig.get(f'network_disabled_{net}', '0') == '1'
         for net in ['MTN', 'AT', 'TEL']
     }
-    admin_user = User.query.filter_by(role='admin', is_active=True).first()
+    admin_user = User.query.filter_by(role='admin').order_by(User.id).first()
     bundles = []
     if admin_user:
         bundles = BundlePrice.query.filter_by(
@@ -2757,7 +2757,7 @@ def admin_bundle_status_toggle():
     disabled = request.form.get('disabled', '0')  # For network
     
     if volume:
-        admin_user = User.query.filter_by(role='admin', is_active=True).first()
+        admin_user = User.query.filter_by(role='admin').order_by(User.id).first()
         if not admin_user:
             flash('Admin user not found', 'error')
             return redirect(url_for('dashboard.admin_bundle_status'))
