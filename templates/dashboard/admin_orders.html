@@ -189,6 +189,10 @@
                        data-id="{{ tx.id }}" data-reference="{{ tx.reference }}" data-status="{{ tx.status }}" data-payment-mode="{{ tx.payment_mode }}"
                        onclick="openStatusModal(this, 'storefront')" title="Change storefront order status"
                        aria-label="Change status for {{ tx.reference }}">✎ <span>Change status</span></button>
+                    {% if tx.status == 'failed' %}
+                    <a href="{{ url_for('storefront.admin_storefront_commerce', order_id=tx.id) }}#storefront-order-{{ tx.id }}"
+                       title="Retry storefront order" class="inline-flex items-center px-2 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 text-xs font-bold">↻ Retry</a>
+                    {% endif %}
                     {% endif %}
                 </td>
             </tr>
@@ -294,6 +298,10 @@
                        onclick="openStatusModal(this, 'pmu')" title="Change PMU order status"
                        aria-label="Change status for {{ tx.reference }}"
                        class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-white bg-purple-700 hover:bg-purple-800 text-xs font-bold">✎ <span>Change status</span></button>
+                    {% if tx.status == 'failed' %}
+                    <a href="{{ url_for('pmu.admin_orders') }}" title="Retry PMU order"
+                       class="inline-flex items-center px-2 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 text-xs font-bold">↻ Retry</a>
+                    {% endif %}
                     {% endif %}
                     {% if tx.price_type != 'pmu' and tx.status == 'failed' and not (tx.payment_method == 'api' and tx.wallet_refunded) and type_filter == 'bundle' %}
                     <button onclick="retryOrder({{ tx.id }}, this, {{ 'true' if tx.payment_method == 'api' else 'false' }}, {{ 'true' if tx.payment_method == 'api' and tx.wallet_refunded else 'false' }})"
