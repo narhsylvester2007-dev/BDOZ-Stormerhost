@@ -2728,13 +2728,20 @@ def admin_provider_settings():
 def admin_bundle_status():
     if current_user.role != 'admin':
         return redirect(url_for('dashboard.index'))
-    from app.models import SiteConfig
+    from app.models import SiteConfig, BundlePrice
     disabled_networks = {
         net: SiteConfig.get(f'network_disabled_{net}', '0') == '1'
         for net in ['MTN', 'AT', 'TEL']
     }
+    admin_user = User.query.filter_by(role='admin', is_active=True).first()
+    bundles = []
+    if admin_user:
+        bundles = BundlePrice.query.filter_by(
+            owner_id=admin_user.id, price_type='base'
+        ).order_by(BundlePrice.network, BundlePrice.volume).all()
     return render_template('dashboard/admin_bundle_status.html',
                            disabled_networks=disabled_networks,
+                           bundles=bundles,
                            wallet_balance=_resolve_wallet_balance())
 
 
@@ -2743,17 +2750,33 @@ def admin_bundle_status():
 def admin_bundle_status_toggle():
     if current_user.role != 'admin':
         return redirect(url_for('dashboard.index'))
-    from app.models import SiteConfig
-    network  = request.form.get('network', '').upper()
-    disabled = request.form.get('disabled', '0')  # '1' = disable, '0' = enable
-    if network not in ('MTN', 'AT', 'TEL'):
-        flash('Invalid network', 'error')
-        return redirect(url_for('dashboard.admin_bundle_status'))
-    SiteConfig.set(f'network_disabled_{network}', '1' if disabled == '1' else '0')
-    db.session.commit()
-    state = 'disabled' if disabled == '1' else 'enabled'
-    audit('bundle_status_toggle', target=f'network:{network}', detail=state)
-    flash(f'✅ {network} has been {state}.', 'completed')
+    from app.models import SiteConfig, BundlePrice
+    
+    network = request.form.get('network', '').upper()
+    volume = request.form.get('volume', '').strip()
+    disabled = request.form.get('disabled', '0')  # For network
+    
+    if volume:
+        bundle = BundlePrice.query.filter_by(
+            network=network, volume=volume, price_type='base'
+        ).first()
+        if not bundle:
+            flash('Bundle not found', 'error')
+            return redirect(url_for('dashboard.admin_bundle_status'))
+        bundle.is_active = disabled != '1'
+        db.session.commit()
+        state = 'disabled' if disabled == '1' else 'enabled'
+        audit('bundle_toggle', target=f'bundle:{network}_{volume}', detail=state)
+        flash(f'✅ {network} {volume} has been {state}.', 'completed')
+    elif network in ('MTN', 'AT', 'TEL'):
+        SiteConfig.set(f'network_disabled_{network}', '1' if disabled == '1' else '0')
+        db.session.commit()
+        state = 'disabled' if disabled == '1' else 'enabled'
+        audit('bundle_status_toggle', target=f'network:{network}', detail=state)
+        flash(f'✅ {network} has been {state}.', 'completed')
+    else:
+        flash('Invalid network or bundle', 'error')
+    
     return redirect(url_for('dashboard.admin_bundle_status'))
 
 
