@@ -58,7 +58,7 @@
                 <form method="POST" action="{{ url_for('dashboard.admin_bundle_status_toggle') }}" class="inline">
                     <input type="hidden" name="network" value="{{ bundle.network }}">
                     <input type="hidden" name="volume" value="{{ bundle.volume }}">
-                    <input type="hidden" name="disabled" value="{{ '0' if bundle.is_active else '1' }}">
+                    <input type="hidden" name="disabled" value="{{ '1' if bundle.is_active else '0' }}">
                     <button type="submit" onclick="setButtonLoading(this)"
                         class="w-full px-3 py-2 rounded-lg text-sm font-semibold transition-all
                         {% if bundle.is_active %}bg-green-100 text-green-700 hover:bg-green-200
