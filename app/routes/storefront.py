@@ -3942,8 +3942,11 @@ def admin_storefront_commerce():
                     return jsonify({'success': True, 'status': new_status})
                 flash('Status recorded with the normal settlement rules.', 'success')
                 return redirect(url_for('storefront.admin_storefront_commerce'))
+            retry_payment_states = ('paid', 'refund_required') + (
+                ('failed',) if order.payment_mode == 'bdoz' else ()
+            )
             if (order.status != 'failed' or order.payment_mode not in ('bdoz', 'owner_paystack')
-                    or order.payment_status not in ('paid', 'refund_required') or order.refund_request
+                    or order.payment_status not in retry_payment_states or order.refund_request
                     or request.form.get('confirmed') != 'yes'):
                 flash('Retry requires a failed Paystack order with payment retained, no refund request, and provider confirmation.', 'error')
                 return redirect(url_for('storefront.admin_storefront_commerce'))

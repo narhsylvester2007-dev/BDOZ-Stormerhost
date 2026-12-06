@@ -209,7 +209,7 @@
                     {% elif order.status in ('pending', 'processing', 'on_hold') %}
                         <div class="muted">Status changes require retained payment and a confirmed provider reference. Reconcile an uncertain submission first.</div>
                     {% endif %}
-                    {% if order.status == 'failed' and order.payment_status in ('paid', 'refund_required') and order.payment_mode in ('bdoz', 'owner_paystack') and not order.refund_request %}
+                    {% if order.status == 'failed' and (order.payment_status in ('paid', 'refund_required') or (order.payment_status == 'failed' and order.payment_mode == 'bdoz')) and order.payment_mode in ('bdoz', 'owner_paystack') and not order.refund_request %}
                         <form method="post" onsubmit="return confirm('Retry only if the provider confirmed the previous delivery failed. Continue?');">
                             <input type="hidden" name="form_token" value="{{ form_token }}">
                             <input type="hidden" name="order_id" value="{{ order.id }}">
