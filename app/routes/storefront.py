@@ -954,12 +954,13 @@ def _owner_order_retry_allowed(order, latest_event):
     )
 
 
-def _submit_owner_storefront_order(order, owner, charge_wallet, provider_reference=None):
+def _submit_owner_storefront_order(order, owner, charge_wallet, provider_reference=None,
+                                   restore_payment_status=None):
     if _storefront_active_order_exists(
         order.recipient, order.network, exclude_order_id=order.id
     ):
         order.status = 'failed'
-        order.payment_status = 'failed' if charge_wallet else 'refund_required'
+        order.payment_status = restore_payment_status or ('failed' if charge_wallet else 'refund_required')
         _record_storefront_delivery_event(
             order, 'failed', 'system',
             'A recent order for this recipient and network is still processing.',
@@ -1051,7 +1052,7 @@ def _submit_owner_storefront_order(order, owner, charge_wallet, provider_referen
                     order.reference,
                 )
         else:
-            order.payment_status = 'refund_required'
+            order.payment_status = restore_payment_status or 'refund_required'
         reason = _owner_order_rejection_message(result.get('message'))
         _record_storefront_delivery_event(
             order, 'failed', 'provider_rejected', reason,
@@ -3881,17 +3882,16 @@ def admin_storefront_commerce():
             if not owner:
                 return _admin_commerce_result(
                     'The store owner account was not found. Review the order before retrying.', False)
-            charge_wallet = order.payment_status == 'failed'
             attempt = 'SFR' + secrets.token_hex(14).upper()
             db.session.add(AuditLog(
                 admin_id=current_user.id, action='storefront_owner_admin_retry',
                 target=f'storefront_order:{order.id}',
-                detail=f'Provider confirmation: {confirmation}; attempt: {attempt}; '
-                       f'payment: {"wallet charge" if charge_wallet else "retained"}',
+                detail=f'Provider confirmation: {confirmation}; attempt: {attempt}; no wallet charge',
                 ip_address=(request.remote_addr or '')[:45],
             ))
             success, message = _submit_owner_storefront_order(
-                order, owner, charge_wallet=charge_wallet, provider_reference=attempt,
+                order, owner, charge_wallet=False, provider_reference=attempt,
+                restore_payment_status=order.payment_status,
             )
             return _admin_commerce_result(message, success)
         if action == 'owner_confirm_failed_for_retry':

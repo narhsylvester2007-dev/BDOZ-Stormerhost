@@ -178,7 +178,7 @@
                     <td>{{ order.status|replace('_', ' ')|title }}<div class="muted">{{ order.payment_status|replace('_', ' ')|title }} · GH₵{{ '%.2f'|format(order.charge_amount) }}</div><div class="muted">Payment method: {{ order.payment_mode|replace('_', ' ')|title }}</div></td>
                     <td>
                     {% if order.status == 'failed' and order.payment_mode == 'owner_wallet' and order.payment_status in ('failed', 'refund_required') and not order.refund_request %}
-                        <form method="post" onsubmit="return confirm('Has the provider confirmed the previous order was not delivered? {% if order.payment_status == 'failed' %}The owner wallet will be charged again if it has enough balance.{% else %}The retained payment will be used; the owner wallet will not be charged again.{% endif %}');">
+                        <form method="post" onsubmit="return confirm('Has the provider confirmed the previous order was not delivered? The order is placed without charging the owner wallet.');">
                             <input type="hidden" name="form_token" value="{{ form_token }}">
                             <input type="hidden" name="order_id" value="{{ order.id }}">
                             <input name="confirmation" maxlength="100" placeholder="Provider confirmation reference" required>

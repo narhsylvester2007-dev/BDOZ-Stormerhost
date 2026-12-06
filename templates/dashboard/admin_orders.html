@@ -504,7 +504,7 @@ function retryOrder(txId, btn, isApi, wasRefunded) {
         ? (wasRefunded
             ? 'Retry this API order? It will be charged again at the current API price.'
             : 'Has the provider confirmed that the previous API delivery failed? Retry using the existing charge only.')
-        : 'Retry this failed order? Wallet-funded retries require sufficient balance and may charge the wallet again.';
+        : 'Retry this failed order? The order is placed with the provider and no wallet is charged.';
     if (!confirm(message)) return;
     btn.disabled = true;
     btn.textContent = 'Retrying…';

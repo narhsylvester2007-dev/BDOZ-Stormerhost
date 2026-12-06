@@ -3908,11 +3908,6 @@ def admin_retry_order():
     network = tx.network
     volume = tx.volume
     recipient = tx.recipient
-    cost = get_cost_for_user(current_user, network, volume)
-    if not cost:
-        return jsonify({'error': 'Bundle not available. Contact admin.'}), 400
-    if tx.payment_method == 'wallet':
-        return _retry_wallet_order(tx, cost, 'admin_retry_order')
 
     previous_reference = tx.reference
     new_reference = f'BDOZ_{secrets.token_hex(8).upper()}'
