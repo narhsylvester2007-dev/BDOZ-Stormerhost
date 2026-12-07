@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, jsonify, redirect, url_for, flash, Response, current_app, session, send_file
+from flask import Blueprint, render_template, request, jsonify, redirect, url_for, flash, Response, current_app, session, send_file, make_response
 from flask_login import login_required, current_user
 from app.models import User, Wallet, Transaction, BundlePrice, Earning, WithdrawalRequest, PromoCode, PromoCodeClaim, Beneficiary, AuditLog, DeliveryStatusEvent, StorefrontAgent, StorefrontBundle, StorefrontAgentPrice
 from app.services.elsbee import get_balance as elsbee_balance, get_bundles as elsbee_bundles
@@ -1631,7 +1631,11 @@ def public_buy(username):
 
     # Check if link is active
     if not seller.link_active:
-        return render_template('public/closed.html', seller=seller, reason='inactive')
+        response = make_response(render_template('public/closed.html', seller=seller, reason='inactive'))
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        return response
 
     # Check operating hours
     if seller.link_open_from and seller.link_open_to:
@@ -1703,12 +1707,16 @@ def public_buy(username):
 
     from app.models import SiteConfig
     payment_provider = SiteConfig.get('payment_provider', 'paystack')
-    return render_template('public/buy.html', seller=seller, bundles=bundles,
+    response = make_response(render_template('public/buy.html', seller=seller, bundles=bundles,
                            disabled_networks={net: _is_network_disabled(net) for net in ['MTN', 'AT', 'TEL']},
                            paystack_key=__import__('os').environ.get('PAYSTACK_PUBLIC_KEY', ''),
                            moolre_public_key=__import__('os').environ.get('MOOLRE_PUBLIC_API_KEY', ''),
                            moolre_account_number=__import__('os').environ.get('MOOLRE_ACCOUNT_NUMBER', ''),
-                           payment_provider=payment_provider)
+                           payment_provider=payment_provider))
+    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '0'
+    return response
 
 
 @dashboard_bp.route('/buy/<username>/init', methods=['POST'])
@@ -2743,10 +2751,14 @@ def admin_bundle_status():
         bundles = BundlePrice.query.filter_by(
             owner_id=admin_user.id, price_type='base'
         ).order_by(BundlePrice.network, BundlePrice.volume).all()
-    return render_template('dashboard/admin_bundle_status.html',
+    response = make_response(render_template('dashboard/admin_bundle_status.html',
                            disabled_networks=disabled_networks,
                            bundles=bundles,
-                           wallet_balance=_resolve_wallet_balance())
+                           wallet_balance=_resolve_wallet_balance()))
+    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '0'
+    return response
 
 
 @dashboard_bp.route('/admin/bundle-status/toggle', methods=['POST'])
@@ -2780,7 +2792,7 @@ def admin_bundle_status_toggle():
         import sys
         print(f'[BUNDLE TOGGLE] {network} {volume}: disabling={disabled}, new_state={new_state}, found {len(bundles_to_disable)} BundlePrice records', file=sys.stderr)
         for bundle in bundles_to_disable:
-            print(f'  - Disabling {bundle.price_type}: {bundle.price}', file=sys.stderr)
+            print(f'  - Updating {bundle.price_type}: {bundle.price} → is_active={new_state}', file=sys.stderr)
             bundle.is_active = new_state
         
         # Also sync to StorefrontBundle records so they're disabled across all shops
@@ -2788,13 +2800,34 @@ def admin_bundle_status_toggle():
         sf_bundles = StorefrontBundle.query.filter_by(
             network=network, volume=volume
         ).all()
-        print(f'  - Found {len(sf_bundles)} StorefrontBundle records', file=sys.stderr)
-        StorefrontBundle.query.filter_by(
+        print(f'  - Found {len(sf_bundles)} StorefrontBundle records before update:', file=sys.stderr)
+        for sb in sf_bundles:
+            print(f'    * Storefront {sb.storefront_id}: is_active={sb.is_active}', file=sys.stderr)
+        
+        updated_count = StorefrontBundle.query.filter_by(
             network=network, volume=volume
         ).update({'is_active': new_state}, synchronize_session=False)
+        print(f'  - Updated {updated_count} StorefrontBundle records to is_active={new_state}', file=sys.stderr)
         
         db.session.commit()
-        print(f'  - Database commit successful', file=sys.stderr)
+        
+        # Clear SQLAlchemy session cache to ensure fresh queries
+        db.session.expunge_all()
+        
+        # Verify the update worked
+        verify_bundles = StorefrontBundle.query.filter_by(
+            network=network, volume=volume
+        ).all()
+        print(f'  - Verification after commit: {len(verify_bundles)} records', file=sys.stderr)
+        for vb in verify_bundles:
+            print(f'    * Storefront {vb.storefront_id}: is_active={vb.is_active}', file=sys.stderr)
+        
+        verify_bp = BundlePrice.query.filter_by(
+            owner_id=admin_user.id, network=network, volume=volume
+        ).all()
+        print(f'  - BundlePrice verification: {len(verify_bp)} records', file=sys.stderr)
+        for bp in verify_bp:
+            print(f'    * Type {bp.price_type}: is_active={bp.is_active}', file=sys.stderr)
         state = 'disabled' if disabled == '1' else 'enabled'
         audit('bundle_toggle', target=f'bundle:{network}_{volume}', detail=state)
         flash(f'✅ {network} {volume} has been {state}.', 'completed')
@@ -2807,7 +2840,12 @@ def admin_bundle_status_toggle():
     else:
         flash('Invalid network or bundle', 'error')
     
-    return redirect(url_for('dashboard.admin_bundle_status'))
+    response = redirect(url_for('dashboard.admin_bundle_status'))
+    # Disable caching to ensure fresh data loads
+    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '0'
+    return response
 
 
 @dashboard_bp.route('/admin/order-health', methods=['GET', 'POST'])
