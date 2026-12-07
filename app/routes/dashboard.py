@@ -2761,19 +2761,26 @@ def admin_bundle_status_toggle():
         if not admin_user:
             flash('Admin user not found', 'error')
             return redirect(url_for('dashboard.admin_bundle_status'))
-        bundle = BundlePrice.query.filter_by(
-            owner_id=admin_user.id, network=network, volume=volume, price_type='base'
-        ).first()
-        if not bundle:
+        
+        # Find and disable ALL price_type variants of this bundle
+        bundles_to_disable = BundlePrice.query.filter_by(
+            owner_id=admin_user.id, network=network, volume=volume
+        ).all()
+        
+        if not bundles_to_disable:
             flash('Bundle not found', 'error')
             return redirect(url_for('dashboard.admin_bundle_status'))
-        bundle.is_active = disabled != '1'
+        
+        # Set is_active for all price types
+        new_state = disabled != '1'
+        for bundle in bundles_to_disable:
+            bundle.is_active = new_state
         
         # Also sync to StorefrontBundle records so they're disabled across all shops
         from app.models import StorefrontBundle
         StorefrontBundle.query.filter_by(
             network=network, volume=volume
-        ).update({'is_active': disabled != '1'}, synchronize_session=False)
+        ).update({'is_active': new_state}, synchronize_session=False)
         
         db.session.commit()
         state = 'disabled' if disabled == '1' else 'enabled'
