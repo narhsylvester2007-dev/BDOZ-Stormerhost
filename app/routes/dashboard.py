@@ -337,6 +337,8 @@ def get_my_bundles(user, price_type='customer'):
     prices = BundlePrice.query.filter_by(
         owner_id=user.id, price_type=price_type, is_active=True
     ).order_by(BundlePrice.network).all()
+    import sys
+    print(f'[GET_MY_BUNDLES] user={user.username}, price_type={price_type}, found {len(prices)} active bundles', file=sys.stderr)
     result = {}
     for p in prices:
         if _is_network_disabled(p.network):
@@ -350,6 +352,7 @@ def get_my_bundles(user, price_type='customer'):
         base_prices = BundlePrice.query.filter_by(
             owner_id=user.id, price_type='base', is_active=True
         ).order_by(BundlePrice.network).all()
+        print(f'[GET_MY_BUNDLES] No customer prices, fallback to {len(base_prices)} base prices', file=sys.stderr)
         for p in base_prices:
             if _is_network_disabled(p.network):
                 continue
@@ -360,6 +363,7 @@ def get_my_bundles(user, price_type='customer'):
         return float(m.group()) if m else 0
     for net in result:
         result[net].sort(key=_num)
+    print(f'[GET_MY_BUNDLES] returning: {result}', file=sys.stderr)
     return result
 
 
@@ -2773,16 +2777,24 @@ def admin_bundle_status_toggle():
         
         # Set is_active for all price types
         new_state = disabled != '1'
+        import sys
+        print(f'[BUNDLE TOGGLE] {network} {volume}: disabling={disabled}, new_state={new_state}, found {len(bundles_to_disable)} BundlePrice records', file=sys.stderr)
         for bundle in bundles_to_disable:
+            print(f'  - Disabling {bundle.price_type}: {bundle.price}', file=sys.stderr)
             bundle.is_active = new_state
         
         # Also sync to StorefrontBundle records so they're disabled across all shops
         from app.models import StorefrontBundle
+        sf_bundles = StorefrontBundle.query.filter_by(
+            network=network, volume=volume
+        ).all()
+        print(f'  - Found {len(sf_bundles)} StorefrontBundle records', file=sys.stderr)
         StorefrontBundle.query.filter_by(
             network=network, volume=volume
         ).update({'is_active': new_state}, synchronize_session=False)
         
         db.session.commit()
+        print(f'  - Database commit successful', file=sys.stderr)
         state = 'disabled' if disabled == '1' else 'enabled'
         audit('bundle_toggle', target=f'bundle:{network}_{volume}', detail=state)
         flash(f'✅ {network} {volume} has been {state}.', 'completed')
