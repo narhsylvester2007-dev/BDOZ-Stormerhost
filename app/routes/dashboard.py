@@ -2768,6 +2768,13 @@ def admin_bundle_status_toggle():
             flash('Bundle not found', 'error')
             return redirect(url_for('dashboard.admin_bundle_status'))
         bundle.is_active = disabled != '1'
+        
+        # Also sync to StorefrontBundle records so they're disabled across all shops
+        from app.models import StorefrontBundle
+        StorefrontBundle.query.filter_by(
+            network=network, volume=volume
+        ).update({'is_active': disabled != '1'}, synchronize_session=False)
+        
         db.session.commit()
         state = 'disabled' if disabled == '1' else 'enabled'
         audit('bundle_toggle', target=f'bundle:{network}_{volume}', detail=state)
