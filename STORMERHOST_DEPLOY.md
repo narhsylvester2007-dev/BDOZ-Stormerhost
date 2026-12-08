@@ -248,6 +248,36 @@ If the site does not load:
 
 ## 10. Post-deploy checklist
 
+### StormerHost email with Brevo fallback
+
+The default `MAIL_TRANSPORT=https` keeps the existing Brevo/Resend behavior.
+To use the StormerHost mailbox as the primary sender, deploy the updated mailer
+and authentication route, then set the following in the server's private `.env`:
+
+```env
+MAIL_TRANSPORT=smtp
+MAIL_SERVER=mail.bestdataofferzone.shop
+MAIL_PORT=465
+MAIL_USERNAME=noreply@bestdataofferzone.shop
+MAIL_PASSWORD=YOUR_MAILBOX_PASSWORD
+MAIL_SENDER_NAME=Best Data Offer Zone
+BREVO_API_KEY=YOUR_EXISTING_BREVO_API_KEY
+```
+
+Keep the actual password and API key private. Ensure `MAIL_DEFAULT_SENDER`, if
+set, matches the mailbox and a verified Brevo sender. Restart the Python app,
+then test registration/login emails and other notifications with a real recipient.
+The host must allow the Python app to connect to its SMTP server; confirm this
+with StormerHost if connections fail. SMTP uses implicit TLS with certificate
+verification. On connection, authentication, or explicit rejection failures the
+app logs the problem and tries Brevo, then configured Resend. If acceptance is
+uncertain or only some recipients were accepted, it reports an error instead of
+automatically falling back; check delivery before retrying to avoid duplicates.
+Queued email retries must likewise be reviewed when delivery is uncertain.
+Keep both StormerHost and Brevo domain authentication valid (SPF, DKIM, DMARC);
+using either sender does not guarantee inbox delivery. To revert, set
+`MAIL_TRANSPORT=https` and restart.
+
 - [ ] Visit `https://yourdomain.com` — landing page loads
 - [ ] Visit `/login` — login form works
 - [ ] Admin login works (use credentials from the imported database)

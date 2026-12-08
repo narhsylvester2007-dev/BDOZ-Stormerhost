@@ -68,7 +68,13 @@ def _send_via_https(to, subject, html, sender_addr, sender_name):
 
 
 def _send_via_gmail(to, subject, html):
-    """User-facing mail over HTTPS. Do not use Gmail SMTP."""
+    """Send authentication messages through the selected mail transport."""
+    if os.environ.get('MAIL_TRANSPORT', 'https').strip().lower() != 'https':
+        from app.services.mailer import send_email
+        ok, error = send_email(to, subject, html)
+        if not ok:
+            raise RuntimeError(error)
+        return
     sender_name = os.environ.get('MAIL_SENDER_NAME', 'Best Data Offer Zone')
     sender_addr = os.environ.get('MAIL_USERNAME') or 'noreply@bestdataofferzone.shop'
     _send_via_https(to, subject, html, sender_addr, sender_name)
