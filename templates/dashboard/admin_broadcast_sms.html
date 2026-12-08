@@ -158,28 +158,51 @@
     </div>
     {% endif %}
 
-    {% if sms_broadcast_result %}
-    <div class="mt-6 bg-white rounded-2xl border border-slate-200 p-6">
-        <h3 class="text-sm font-semibold text-slate-700 mb-2">Latest SMS broadcast #{{ sms_broadcast_result.id }}</h3>
+    {% if broadcast_pagination %}
+    <h2 class="mt-6 text-lg font-bold text-slate-800">SMS broadcast history</h2>
+    <p class="text-xs text-slate-500 mt-1">Refresh to update progress. Cancelling stops pending messages only; messages already sending may still be delivered.</p>
+    {% for sms_broadcast_result in sms_broadcasts %}
+    <div class="mt-4 bg-white rounded-2xl border border-slate-200 p-6">
+        <h3 class="text-sm font-semibold text-slate-700 mb-2">SMS broadcast #{{ sms_broadcast_result.id }}</h3>
         <p class="text-xs text-slate-500 mb-1">
+            Created (UTC): <strong>{{ sms_broadcast_result.created_at.strftime('%Y-%m-%d %H:%M') }}</strong><br>
             Target: <strong>{{ sms_broadcast_result.target }}</strong><br>
             Provider: <strong>{{ sms_broadcast_result.provider }}</strong><br>
             Recipients: <strong>{{ sms_broadcast_result.total }}</strong>
         </p>
+        <p class="text-sm text-slate-700 whitespace-pre-wrap break-words my-2">{{ sms_broadcast_result.message }}</p>
         <p class="text-sm text-slate-700">
             Accepted by provider: <strong class="text-green-600">{{ sms_broadcast_result.sent }}</strong> |
             Pending: <strong>{{ sms_broadcast_result.pending }}</strong> |
             Sending: <strong>{{ sms_broadcast_result.sending }}</strong> |
-            Unconfirmed: <strong class="text-red-600">{{ sms_broadcast_result.unknown }}</strong>
+            Unconfirmed: <strong class="text-red-600">{{ sms_broadcast_result.unknown }}</strong> |
+            Cancelled: <strong>{{ sms_broadcast_result.cancelled }}</strong>
         </p>
-        <p class="text-xs text-slate-500 mt-2">Refresh this page to update progress. Unconfirmed messages are not retried automatically; check the provider before resending. Acceptance does not guarantee delivery.</p>
+        <p class="text-xs text-slate-500 mt-2">Unconfirmed messages are not retried automatically; check the provider before resending. Acceptance does not guarantee delivery.</p>
         {% if sms_broadcast_result.unknown_phones %}
         <details class="mt-2 text-xs text-slate-700">
             <summary class="cursor-pointer">Unconfirmed numbers</summary>
             <p class="mt-2 break-words">{{ sms_broadcast_result.unknown_phones|join(', ') }}</p>
         </details>
         {% endif %}
+        {% if sms_broadcast_result.pending %}
+        <form method="POST" action="{{ url_for('dashboard.cancel_sms_broadcast', broadcast_id=sms_broadcast_result.id) }}" class="mt-4"
+              onsubmit="return confirm('Cancel all pending messages in this broadcast? Messages already sending may still be delivered.');">
+            <input type="hidden" name="cancel_token" value="{{ cancel_token }}">
+            <button type="submit" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-xl">Cancel pending messages</button>
+        </form>
+        {% endif %}
     </div>
+    {% else %}
+    <p class="mt-4 text-sm text-slate-500">No SMS broadcasts yet.</p>
+    {% endfor %}
+    {% if broadcast_pagination.pages > 1 %}
+    <nav class="mt-4 flex items-center gap-4 text-sm" aria-label="SMS broadcast history pages">
+        {% if broadcast_pagination.has_prev %}<a class="text-blue-600" href="{{ url_for('dashboard.admin_broadcast_sms', page=broadcast_pagination.prev_num) }}">Newer</a>{% endif %}
+        <span>Page {{ broadcast_pagination.page }} of {{ broadcast_pagination.pages }}</span>
+        {% if broadcast_pagination.has_next %}<a class="text-blue-600" href="{{ url_for('dashboard.admin_broadcast_sms', page=broadcast_pagination.next_num) }}">Older</a>{% endif %}
+    </nav>
+    {% endif %}
     {% endif %}
     </div>
 </div>

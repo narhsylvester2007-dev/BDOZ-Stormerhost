@@ -5155,31 +5155,100 @@ def admin_broadcast_sms():
         flash(f'✅ SMS broadcast queued for {len(recipient_phones)} recipient(s). The scheduled poll will send it in batches.', 'completed')
         return redirect(url_for('dashboard.admin_broadcast_sms'))
 
-    broadcast_result = None
+    broadcasts = []
+    broadcast_pagination = None
     if queue_available:
-        broadcast = SmsBroadcast.query.filter_by(admin_id=current_user.id).order_by(
-            SmsBroadcast.id.desc()
-        ).first()
-        if broadcast:
-            counts = dict(db.session.query(
-                SmsBroadcastRecipient.status, db.func.count(SmsBroadcastRecipient.id)
-            ).filter_by(broadcast_id=broadcast.id).group_by(SmsBroadcastRecipient.status).all())
-            broadcast_result = {
+        broadcast_pagination = SmsBroadcast.query.order_by(SmsBroadcast.id.desc()).paginate(
+            page=max(1, request.args.get('page', 1, type=int)), per_page=20, error_out=False
+        )
+        ids = [broadcast.id for broadcast in broadcast_pagination.items]
+        counts_by_id = {broadcast_id: {} for broadcast_id in ids}
+        unknown_by_id = {broadcast_id: [] for broadcast_id in ids}
+        if ids:
+            for broadcast_id, status, count in db.session.query(
+                SmsBroadcastRecipient.broadcast_id, SmsBroadcastRecipient.status,
+                db.func.count(SmsBroadcastRecipient.id),
+            ).filter(SmsBroadcastRecipient.broadcast_id.in_(ids)).group_by(
+                SmsBroadcastRecipient.broadcast_id, SmsBroadcastRecipient.status
+            ).all():
+                counts_by_id[broadcast_id][status] = count
+            for broadcast_id, phone in db.session.query(
+                SmsBroadcastRecipient.broadcast_id, SmsBroadcastRecipient.phone
+            ).filter(
+                SmsBroadcastRecipient.broadcast_id.in_(ids),
+                SmsBroadcastRecipient.status == 'unknown',
+            ).order_by(SmsBroadcastRecipient.id).all():
+                unknown_by_id[broadcast_id].append(phone)
+        for broadcast in broadcast_pagination.items:
+            counts = counts_by_id[broadcast.id]
+            broadcasts.append({
                 'id': broadcast.id, 'target': broadcast.target, 'provider': broadcast.provider,
+                'message': broadcast.message, 'created_at': broadcast.created_at,
                 'total': sum(counts.values()), 'pending': counts.get('pending', 0),
                 'sending': counts.get('sending', 0), 'sent': counts.get('sent', 0),
-                'unknown': counts.get('unknown', 0),
-                'unknown_phones': [
-                    phone for (phone,) in db.session.query(SmsBroadcastRecipient.phone)
-                    .filter_by(broadcast_id=broadcast.id, status='unknown')
-                    .order_by(SmsBroadcastRecipient.id).all()
-                ],
-            }
+                'unknown': counts.get('unknown', 0), 'cancelled': counts.get('cancelled', 0),
+                'unknown_phones': unknown_by_id[broadcast.id],
+            })
+    if 'sms_broadcast_cancel_token' not in session:
+        session['sms_broadcast_cancel_token'] = secrets.token_urlsafe(32)
     return render_template('dashboard/admin_broadcast_sms.html',
         agent_count=agent_count, subagent_count=subagent_count,
         wallet_balance=_resolve_wallet_balance(),
-        sms_broadcast_result=broadcast_result, queue_available=queue_available,
+        sms_broadcasts=broadcasts, broadcast_pagination=broadcast_pagination,
+        cancel_token=session['sms_broadcast_cancel_token'], queue_available=queue_available,
         selected_provider='arkesel')
+
+
+@dashboard_bp.route('/admin/broadcast-sms/<int:broadcast_id>/cancel', methods=['POST'])
+@login_required
+def cancel_sms_broadcast(broadcast_id):
+    if current_user.role != 'admin':
+        return redirect(url_for('dashboard.index'))
+
+    token = session.get('sms_broadcast_cancel_token', '')
+    if not token or not secrets.compare_digest(
+        token.encode('utf-8'), request.form.get('cancel_token', '').encode('utf-8')
+    ):
+        flash('This form expired. Reload the page and try again.', 'error')
+        return redirect(url_for('dashboard.admin_broadcast_sms'))
+
+    from app.models import SmsBroadcast, SmsBroadcastRecipient
+    from app.services.sms_broadcast import sms_broadcast_tables_available
+    from sqlalchemy.exc import SQLAlchemyError
+
+    if not sms_broadcast_tables_available():
+        flash('SMS broadcast queue tables are missing.', 'error')
+        return redirect(url_for('dashboard.admin_broadcast_sms'))
+    if not db.session.get(SmsBroadcast, broadcast_id):
+        flash('SMS broadcast not found.', 'error')
+        return redirect(url_for('dashboard.admin_broadcast_sms'))
+
+    try:
+        cancelled = SmsBroadcastRecipient.query.filter_by(
+            broadcast_id=broadcast_id, status='pending'
+        ).update(
+            {'status': 'cancelled', 'finished_at': datetime.utcnow()},
+            synchronize_session=False,
+        )
+        if cancelled:
+            db.session.add(AuditLog(
+                admin_id=current_user.id, action='cancel_broadcast_sms',
+                target=f'sms_broadcast:{broadcast_id}',
+                detail=f'Cancelled {cancelled} pending recipients',
+                ip_address=(request.remote_addr or '')[:45],
+            ))
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        current_app.logger.exception('Could not cancel SMS broadcast %s', broadcast_id)
+        flash('Could not cancel the SMS broadcast. Check the application logs.', 'error')
+        return redirect(url_for('dashboard.admin_broadcast_sms'))
+
+    if cancelled:
+        flash(f'Cancelled {cancelled} pending message(s). Messages already sending cannot be recalled.', 'completed')
+    else:
+        flash('No pending messages remain to cancel.', 'error')
+    return redirect(url_for('dashboard.admin_broadcast_sms'))
 
 
 # ── Promo Codes (Admin) ───────────────────────────────────────────────────────

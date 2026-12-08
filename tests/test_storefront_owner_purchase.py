@@ -677,6 +677,98 @@ class StorefrontOwnerPurchaseTests(unittest.TestCase):
         self.assertEqual(calls, ['0240000001', '0240000002'])
         self.assertEqual(SmsBroadcastRecipient.query.filter_by(status='sent').count(), 2)
 
+    def test_sms_history_paginates_all_admin_broadcasts(self):
+        from app.models import SmsBroadcast, SmsBroadcastRecipient
+
+        other_admin = User(username='admin2', email='admin2@example.test', password_hash='x', role='admin')
+        db.session.add(other_admin)
+        db.session.flush()
+        for index in range(21):
+            job = SmsBroadcast(
+                admin_id=other_admin.id if index == 0 else self.admin_id,
+                target='agent', provider='wigal', message=f'Message {index}',
+            )
+            db.session.add(job)
+            db.session.flush()
+            db.session.add(SmsBroadcastRecipient(broadcast_id=job.id, phone='0240000001'))
+        db.session.commit()
+        client = self.admin_client()
+        page = client.get('/admin/broadcast-sms')
+        self.assertIn(b'Message 20', page.data)
+        self.assertNotIn(b'Message 0<', page.data)
+        self.assertIn(b'Page 1 of 2', page.data)
+        self.assertIn(b'Cancel pending messages', page.data)
+        older = client.get('/admin/broadcast-sms?page=2')
+        self.assertIn(b'Message 0', older.data)
+        self.assertIn(b'Page 2 of 2', older.data)
+
+    def test_sms_cancel_stops_only_pending_messages_in_selected_broadcast(self):
+        from app.models import AuditLog, SmsBroadcast, SmsBroadcastRecipient
+        from app.services.sms_broadcast import process_sms_broadcasts
+
+        first = SmsBroadcast(admin_id=self.admin_id, target='agent', provider='wigal', message='First')
+        second = SmsBroadcast(admin_id=self.admin_id, target='agent', provider='wigal', message='Second')
+        db.session.add_all([first, second])
+        db.session.flush()
+        db.session.add_all([
+            SmsBroadcastRecipient(broadcast_id=first.id, phone='0240000001', status='pending'),
+            SmsBroadcastRecipient(broadcast_id=first.id, phone='0240000002', status='pending'),
+            SmsBroadcastRecipient(broadcast_id=first.id, phone='0240000003', status='sent'),
+            SmsBroadcastRecipient(broadcast_id=first.id, phone='0240000004', status='unknown'),
+            SmsBroadcastRecipient(broadcast_id=second.id, phone='0240000005', status='pending'),
+        ])
+        db.session.commit()
+        client = self.admin_client()
+        client.get('/admin/broadcast-sms')
+        with client.session_transaction() as session:
+            token = session['sms_broadcast_cancel_token']
+        cancel_url = f'/admin/broadcast-sms/{first.id}/cancel'
+        denied = client.post(cancel_url, data={'cancel_token': 'wrong'}, follow_redirects=True)
+        self.assertIn(b'form expired', denied.data)
+        self.assertEqual(SmsBroadcastRecipient.query.filter_by(status='pending').count(), 3)
+
+        def send(phone, message, provider):
+            if phone == '0240000001':
+                result = client.post(cancel_url, data={'cancel_token': token}, follow_redirects=True)
+                self.assertIn(b'Cancelled 1 pending message', result.data)
+            return {'status': 'success'}
+
+        with patch('app.services.sms_broadcast.send_sms_by_provider', side_effect=send) as sender:
+            process_sms_broadcasts()
+        self.assertEqual([call.args[0] for call in sender.call_args_list], ['0240000001', '0240000005'])
+        rows = SmsBroadcastRecipient.query.order_by(SmsBroadcastRecipient.id).all()
+        self.assertEqual([row.status for row in rows], ['sent', 'cancelled', 'sent', 'unknown', 'sent'])
+        self.assertIsNotNone(rows[1].finished_at)
+        self.assertEqual(AuditLog.query.filter_by(action='cancel_broadcast_sms').count(), 1)
+        page = client.get('/admin/broadcast-sms')
+        self.assertIn(b'Cancelled: <strong>1</strong>', page.data)
+        self.assertNotIn(b'Cancel pending messages', page.data)
+        repeat = client.post(cancel_url, data={'cancel_token': token}, follow_redirects=True)
+        self.assertIn(b'No pending messages remain', repeat.data)
+        missing = client.post('/admin/broadcast-sms/99999/cancel',
+                              data={'cancel_token': token}, follow_redirects=True)
+        self.assertIn(b'SMS broadcast not found', missing.data)
+
+    def test_sms_cancel_requires_admin(self):
+        from flask import g
+        from app.models import SmsBroadcast, SmsBroadcastRecipient
+
+        job = SmsBroadcast(admin_id=self.admin_id, target='agent', provider='wigal', message='Test')
+        db.session.add(job)
+        db.session.flush()
+        db.session.add(SmsBroadcastRecipient(broadcast_id=job.id, phone='0240000001'))
+        db.session.commit()
+        client = self.app.test_client()
+        url = f'/admin/broadcast-sms/{job.id}/cancel'
+        g.pop('_login_user', None)
+        self.assertEqual(client.post(url).status_code, 302)
+        with client.session_transaction() as session:
+            session['_user_id'] = str(self.owner_id)
+            session['_fresh'] = True
+        g.pop('_login_user', None)
+        self.assertEqual(client.post(url, data={'cancel_token': 'anything'}).status_code, 302)
+        self.assertEqual(SmsBroadcastRecipient.query.one().status, 'pending')
+
     def test_sms_queue_creation_rolls_back_if_recipients_cannot_be_saved(self):
         from app.models import SmsBroadcast
         from sqlalchemy.exc import SQLAlchemyError
