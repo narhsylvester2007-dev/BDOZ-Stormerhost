@@ -1,0 +1,32 @@
+{% extends 'dashboard/layout.html' %}
+{% block title %}Database Backups{% endblock %}
+{% block page_content %}
+<div class="max-w-5xl">
+    <h1 class="text-2xl font-bold mb-2">Database Backups</h1>
+    <p class="text-slate-500 text-sm mb-5">Download a private database backup. Files contain sensitive information; store copies securely.</p>
+    <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-5 text-sm text-blue-800">
+        Backups are intended to run every two hours after the server cron is configured. Files older than 30 days are removed after a successful backup.
+        This page lists files; it does not verify the cron schedule or whether a backup can be restored.
+    </div>
+    {% if error %}
+    <div class="bg-red-50 border border-red-200 rounded-xl p-4 text-red-700" role="alert">{{ error }}</div>
+    {% elif backups %}
+    <div class="overflow-x-auto bg-white border border-slate-200 rounded-xl">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50"><tr><th class="p-3 text-left">Backup</th><th class="p-3 text-left">Created (UTC)</th><th class="p-3 text-left">Size</th><th class="p-3"></th></tr></thead>
+            <tbody>
+                {% for backup in backups %}
+                <tr class="border-t border-slate-200">
+                    <td class="p-3 font-mono">{{ backup.filename }}</td><td class="p-3">{{ backup.created_at }}</td><td class="p-3">{{ backup.size_mb }} MB</td>
+                    <td class="p-3"><a class="text-blue-600 font-semibold" href="{{ url_for('backup.download_backup', filename=backup.filename) }}">Download</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-6 text-slate-600">No backups found. Check the cron setup and server logs.</div>
+    {% endif %}
+    <p class="mt-4 text-sm text-slate-500">Keep an encrypted copy away from the hosting account and periodically test restoration into a separate database.</p>
+</div>
+{% endblock %}

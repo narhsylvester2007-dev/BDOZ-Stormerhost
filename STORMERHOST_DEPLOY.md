@@ -248,6 +248,40 @@ If the site does not load:
 
 ## 10. Post-deploy checklist
 
+### Database backups
+
+Backups require `mysqldump` in cron's PATH, a MySQL account with the privileges
+needed for tables, triggers, routines and events, and sufficient disk space for
+an uncompressed dump plus a compressed backup. The job supports plain
+`mysql://` and `mysql+pymysql://` DATABASE_URL values (without query options).
+It uses a consistent transaction for transactional tables; other table engines
+are not guaranteed to be consistent while writes occur.
+
+Set `DB_BACKUP_DIR=/home2/bestdata/bdoz-private-backups` in the private `.env`,
+adjusting the home directory to your account. It must be an absolute dedicated
+folder outside the application and `public_html`, not a symlink into either.
+Keep this folder private and outside every web-served directory. The job creates
+it with owner-only permissions, uses temporary private files, and retains
+completed backups for 30 days. Failures are reported and do not prune older
+backups. Stale temporary files left by a forcibly killed process should be
+removed securely after confirming no backup is running.
+
+Create a separate cPanel cron job for every two hours (`0 */2 * * *`) with:
+
+```
+/home2/bestdata/virtualenv/bdoz/3.12/bin/python -u /home2/bestdata/bdoz/backup_database.py
+```
+
+Adjust paths if needed and configure cron email to receive errors. Test one
+manual run from Terminal or temporarily run the cron once, then check
+**Admin → Database Backups** and download a copy. Creating files alone does not
+prove recovery works: restore a downloaded gzip backup into a **separate empty
+test database**, for example with `gzip -dc backup_FILE.sql.gz | mysql -u TEST_USER -p TEST_DATABASE`,
+and check expected tables and records. Never test restoration against the live
+database. Run this periodically and keep an encrypted off-host copy; same-host
+backups do not protect against account or host loss. Do not expose `.env`,
+backup files, or credentials through the web.
+
 ### StormerHost email with Brevo fallback
 
 The default `MAIL_TRANSPORT=https` keeps the existing Brevo/Resend behavior.

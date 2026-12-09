@@ -259,6 +259,7 @@ def create_app():
     from app.routes.subscriptions import subscriptions_bp
     from app.routes.storefront import storefront_bp
     from app.routes.pmu import pmu_bp
+    from app.routes.backup import backup_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -278,6 +279,7 @@ def create_app():
     app.register_blueprint(subscriptions_bp)
     app.register_blueprint(storefront_bp)
     app.register_blueprint(pmu_bp)
+    app.register_blueprint(backup_bp)
 
     @app.cli.command('migrate-ai-feedback')
     def migrate_ai_feedback():

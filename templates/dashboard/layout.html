@@ -159,6 +159,11 @@
 
             {% if current_user.role == 'admin' %}
             <div class="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-white/25">Admin</div>
+            <a href="{{ url_for('backup.list_backups_view') }}"
+                class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if request.endpoint == 'backup.list_backups_view' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
+                <i data-lucide="database" class="w-4 h-4 shrink-0"></i><span>Database Backups</span>
+            </a>
             <a href="{{ url_for('dashboard.admin_users') }}"
                 class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
                 {% if request.endpoint == 'dashboard.admin_users' %}bg-blue-600 text-white{% else %}text-slate-400 hover:bg-white/10 hover:text-white{% endif %}">
