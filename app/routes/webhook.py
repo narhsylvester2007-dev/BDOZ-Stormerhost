@@ -1344,7 +1344,7 @@ def _send_delivery_emails(tx):
     for recipient in recipients:
         try:
             mail.send(Message(subject=subject, recipients=[recipient], html=html))
-            print(f'✅ Delivery email sent to {recipient} for {tx.reference}')
+            print(f'Delivery email submitted to {recipient} for {tx.reference}')
         except Exception as e:
             print(f'Delivery email error to {recipient}: {e}')
 
